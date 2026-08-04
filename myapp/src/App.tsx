@@ -49,7 +49,11 @@ export default function App() {
               </NavLink>
             </nav>
             <div className="app-header__auth-block">
-              <AuthSection onLogoutSuccess={handleLogoutSuccess} onAuthChange={handleAuthChange} />
+              <AuthSection
+                authUser={authUser}
+                onLogoutSuccess={handleLogoutSuccess}
+                onAuthChange={handleAuthChange}
+              />
             </div>
           </div>
         </header>
@@ -61,6 +65,7 @@ export default function App() {
               element={
                 <DiaryPage
                   authUser={authUser}
+                  onAuthUserChange={handleAuthChange}
                   registerClear={(fn) => {
                     clearDiaryRef.current = fn
                   }}

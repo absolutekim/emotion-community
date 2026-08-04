@@ -6,6 +6,7 @@ public record CommunityPostResponse(
 		long id,
 		String title,
 		String body,
-		String authorLoginId,
+		long authorUserId,
+		String authorDisplayName,
 		Instant createdAt) {
 }

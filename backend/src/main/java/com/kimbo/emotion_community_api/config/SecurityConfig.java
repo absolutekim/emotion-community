@@ -61,7 +61,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/auth/csrf", "/api/auth/signup", "/api/auth/login").permitAll()
 						.requestMatchers("/api/emotions/**").permitAll()
-						.requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
+						.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/nickname").authenticated()
 						.requestMatchers("/api/diaries", "/api/diaries/**").authenticated()
 						.requestMatchers(HttpMethod.GET, "/api/community/posts").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/community/posts/*/comments").permitAll()

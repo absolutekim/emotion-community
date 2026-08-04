@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { createDiary, fetchDiaries, type DiaryResponse } from './api/diaries.ts'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
+import NicknameSettingsCard from './NicknameSettingsCard.tsx'
 
 type DiaryPageProps = {
   authUser: UserResponse | null
+  onAuthUserChange: (user: UserResponse) => void
   registerClear: (fn: () => void) => void
 }
 
@@ -26,7 +28,7 @@ function parseEmotionFromResponse(data: unknown): string | null {
   return emotion
 }
 
-export default function DiaryPage({ authUser, registerClear }: DiaryPageProps) {
+export default function DiaryPage({ authUser, onAuthUserChange, registerClear }: DiaryPageProps) {
   const [diaries, setDiaries] = useState<DiaryResponse[]>([])
   const [listLoading, setListLoading] = useState(false)
 
@@ -192,6 +194,9 @@ export default function DiaryPage({ authUser, registerClear }: DiaryPageProps) {
   return (
     <main className="app-main-inner">
       <h1 className="page-title">일기 쓰기</h1>
+      {authUser && (
+        <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
+      )}
       <div className="card card--composer">
         <form onSubmit={handleSubmit}>
           <label className="field-label" htmlFor="diary-content">
