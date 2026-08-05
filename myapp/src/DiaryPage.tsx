@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { createDiary, fetchDiaries, type DiaryResponse } from './api/diaries.ts'
+import DiaryEmotionCalendar from './DiaryEmotionCalendar.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
 import NicknameSettingsCard from './NicknameSettingsCard.tsx'
@@ -31,6 +32,7 @@ function parseEmotionFromResponse(data: unknown): string | null {
 export default function DiaryPage({ authUser, onAuthUserChange, registerClear }: DiaryPageProps) {
   const [diaries, setDiaries] = useState<DiaryResponse[]>([])
   const [listLoading, setListLoading] = useState(false)
+  const [calendarRefresh, setCalendarRefresh] = useState(0)
 
   const [content, setContent] = useState('')
   const [resultVisible, setResultVisible] = useState(false)
@@ -50,6 +52,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     setLoading(false)
     setSaving(false)
     setDiaries([])
+    setCalendarRefresh((n) => n + 1)
     contentRevisionRef.current += 1
   }, [])
 
@@ -185,6 +188,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
       }
       return [result.data, ...prev]
     })
+    setCalendarRefresh((n) => n + 1)
     setContent('')
     setResultVisible(false)
     setEmotion(null)
@@ -192,7 +196,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
   }
 
   return (
-    <main className="app-main-inner">
+    <main className="app-main-inner page-mypage">
       <h1 className="page-title">일기 쓰기</h1>
       {authUser && (
         <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
@@ -246,6 +250,15 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
       </div>
 
       {authUser && (
+        <DiaryEmotionCalendar
+          key={`cal-${authUser.id}`}
+          userId={authUser.id}
+          listOwnerRef={listOwnerRef}
+          onAuthCleared={clearDiary}
+          refreshToken={calendarRefresh}
+        />
+      )}
+      {authUser && (
         <DiaryListSection
           key={authUser.id}
           diaries={diaries}
@@ -253,9 +266,11 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           listOwnerRef={listOwnerRef}
           onDiaryUpdated={(entry) => {
             setDiaries((prev) => prev.map((item) => (item.id === entry.id ? entry : item)))
+            setCalendarRefresh((n) => n + 1)
           }}
           onDiaryRemoved={(id) => {
             setDiaries((prev) => prev.filter((item) => item.id !== id))
+            setCalendarRefresh((n) => n + 1)
           }}
           onAuthCleared={clearDiary}
         />

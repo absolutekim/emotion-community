@@ -3,6 +3,7 @@ package com.kimbo.emotion_community_api.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
@@ -49,6 +50,16 @@ public class DiaryController {
 	public List<DiaryResponse> list() {
 		long userId = currentUserId();
 		return diaryService.listForUser(userId);
+	}
+
+
+	@GetMapping("/calendar")
+	public List<DiaryResponse> calendarMonth(
+			@RequestParam int year,
+			@RequestParam int month,
+			@RequestParam(required = false) String timeZone) {
+		long userId = currentUserId();
+		return diaryService.listForUserInCalendarMonth(userId, year, month, timeZone);
 	}
 
 	@PutMapping("/{id}")

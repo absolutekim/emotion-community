@@ -1,3 +1,4 @@
+import { diaryDisplayTimeZone } from '../diaryDate.ts'
 import { fetchCsrf, type UserResponse } from './auth.ts'
 
 export type DiaryResponse = {
@@ -13,9 +14,35 @@ export type DiaryListResult =
   | { ok: true; data: DiaryResponse[] }
   | { ok: false; status: number }
 
+export type DiaryCalendarResult =
+  | { ok: true; data: DiaryResponse[] }
+  | { ok: false; status: number }
+
 export async function fetchDiaries(): Promise<DiaryListResult> {
   try {
     const response = await fetch('/api/diaries', { credentials })
+    if (response.status === 401) {
+      return { ok: false, status: 401 }
+    }
+    if (!response.ok) {
+      return { ok: false, status: response.status }
+    }
+    return { ok: true, data: (await response.json()) as DiaryResponse[] }
+  } catch {
+    return { ok: false, status: 0 }
+  }
+}
+
+export async function fetchDiaryCalendarMonth(
+  year: number,
+  month: number,
+): Promise<DiaryCalendarResult> {
+  const timeZone = encodeURIComponent(diaryDisplayTimeZone())
+  try {
+    const response = await fetch(
+      `/api/diaries/calendar?year=${year}&month=${month}&timeZone=${timeZone}`,
+      { credentials },
+    )
     if (response.status === 401) {
       return { ok: false, status: 401 }
     }
