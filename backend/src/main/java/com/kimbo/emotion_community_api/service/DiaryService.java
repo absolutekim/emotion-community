@@ -1,6 +1,10 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.TimeZone;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,6 +20,7 @@ import com.kimbo.emotion_community_api.dto.UpdateDiaryRequest;
 import com.kimbo.emotion_community_api.entity.Diary;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableException;
+import com.kimbo.emotion_community_api.support.DiaryLocalDates;
 
 @Service
 public class DiaryService {
@@ -60,6 +65,49 @@ public class DiaryService {
 		return diaryRepository.findByUser_IdOrderByCreatedAtDescIdDesc(userId).stream()
 				.map(this::toResponse)
 				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<DiaryResponse> listForUserInCalendarMonth(long userId, int year, int month, String timeZoneId) {
+		if (month < 1 || month > 12) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Month must be between 1 and 12");
+		}
+		ZoneId zone = resolveZone(timeZoneId);
+		var start = DiaryLocalDates.startOfMonthInclusive(year, month, zone);
+		var end = DiaryLocalDates.startOfNextMonthExclusive(year, month, zone);
+		return diaryRepository
+				.findByUser_IdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDescIdDesc(
+						userId, start, end)
+				.stream()
+				.map(this::toResponse)
+				.toList();
+	}
+
+	private static ZoneId resolveZone(String timeZoneId) {
+		if (timeZoneId == null || timeZoneId.isBlank()) {
+			return ZoneId.of("Asia/Seoul");
+		}
+		String normalized = timeZoneId.trim();
+		if (normalized.equalsIgnoreCase("Korea Standard Time")) {
+			return ZoneId.of("Asia/Seoul");
+		}
+		try {
+			return ZoneId.of(normalized);
+		}
+		catch (DateTimeException ex) {
+			TimeZone legacy = TimeZone.getTimeZone(normalized);
+			String legacyId = legacy.getID();
+			boolean knownLegacy = !"GMT".equals(legacyId)
+					|| "GMT".equalsIgnoreCase(normalized)
+					|| "UTC".equalsIgnoreCase(normalized);
+			if (knownLegacy) {
+				return legacy.toZoneId();
+			}
+			if (normalized.toLowerCase().contains("korea")) {
+				return ZoneId.of("Asia/Seoul");
+			}
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid time zone");
+		}
 	}
 
 	@Transactional
