@@ -4,13 +4,33 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.kimbo.emotion_community_api.entity.Diary;
 
 public interface DiaryRepository extends JpaRepository<Diary, Long> {
 
 	List<Diary> findByUser_IdOrderByCreatedAtDescIdDesc(Long userId);
+
+	List<Diary> findByUser_IdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
+
+	@Query("""
+			SELECT d
+			FROM Diary d
+			WHERE d.user.id = :userId
+			AND (
+				d.createdAt < :cursorCreatedAt
+				OR (d.createdAt = :cursorCreatedAt AND d.id < :cursorId))
+			ORDER BY d.createdAt DESC, d.id DESC
+			""")
+	List<Diary> findDiaryPageAfterCursor(
+			@Param("userId") long userId,
+			@Param("cursorCreatedAt") Instant cursorCreatedAt,
+			@Param("cursorId") long cursorId,
+			Pageable pageable);
 
 	List<Diary> findByUser_IdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDescIdDesc(
 			Long userId,

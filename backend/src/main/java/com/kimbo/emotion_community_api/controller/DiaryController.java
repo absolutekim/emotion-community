@@ -1,9 +1,10 @@
 package com.kimbo.emotion_community_api.controller;
 
+import java.time.Instant;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
@@ -15,9 +16,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimbo.emotion_community_api.dto.CreateDiaryRequest;
+import com.kimbo.emotion_community_api.dto.DiaryListPageResponse;
 import com.kimbo.emotion_community_api.dto.DiaryResponse;
 import com.kimbo.emotion_community_api.dto.UpdateDiaryRequest;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
@@ -43,15 +46,18 @@ public class DiaryController {
 			HttpServletRequest httpRequest) {
 		CsrfGuard.requireMatchingHeader(httpRequest);
 		long userId = currentUserId();
-		return ResponseEntity.status(HttpStatus.CREATED).body(diaryService.create(userId, request));
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(diaryService.create(userId, request));
 	}
 
 	@GetMapping
-	public List<DiaryResponse> list() {
+	public DiaryListPageResponse list(
+			@RequestParam(defaultValue = "20") int limit,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant cursorCreatedAt,
+			@RequestParam(required = false) Long cursorId) {
 		long userId = currentUserId();
-		return diaryService.listForUser(userId);
+		return diaryService.listPageForUser(userId, limit, cursorCreatedAt, cursorId);
 	}
-
 
 	@GetMapping("/calendar")
 	public List<DiaryResponse> calendarMonth(

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { createDiary, fetchDiaries, type DiaryResponse } from './api/diaries.ts'
+import { createDiary, fetchDiaryPage, type DiaryResponse } from './api/diaries.ts'
 import DiaryEmotionCalendar from './DiaryEmotionCalendar.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
@@ -32,6 +32,8 @@ function parseEmotionFromResponse(data: unknown): string | null {
 export default function DiaryPage({ authUser, onAuthUserChange, registerClear }: DiaryPageProps) {
   const [diaries, setDiaries] = useState<DiaryResponse[]>([])
   const [listLoading, setListLoading] = useState(false)
+  const [listHasMore, setListHasMore] = useState(false)
+  const [listLoadMoreLoading, setListLoadMoreLoading] = useState(false)
   const [calendarRefresh, setCalendarRefresh] = useState(0)
 
   const [content, setContent] = useState('')
@@ -52,6 +54,8 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     setLoading(false)
     setSaving(false)
     setDiaries([])
+    setListHasMore(false)
+    setListLoadMoreLoading(false)
     setCalendarRefresh((n) => n + 1)
     contentRevisionRef.current += 1
   }, [])
@@ -61,17 +65,47 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     listOwnerRef.current = userId
     setListLoading(true)
     setDiaries([])
+    setListHasMore(false)
 
-    const result = await fetchDiaries()
+    const result = await fetchDiaryPage()
     setListLoading(false)
 
     if (listOwnerRef.current !== ownerAtStart) {
       return
     }
     if (result.ok) {
-      setDiaries(result.data)
+      setDiaries(result.data.items)
+      setListHasMore(result.data.hasMore)
     }
   }, [])
+
+  const loadMoreDiaries = useCallback(async () => {
+    if (!listHasMore || listLoadMoreLoading || diaries.length === 0) {
+      return
+    }
+    const ownerAtStart = listOwnerRef.current
+    if (ownerAtStart === null) {
+      return
+    }
+    const last = diaries[diaries.length - 1]
+    setListLoadMoreLoading(true)
+    const result = await fetchDiaryPage({
+      cursor: { cursorCreatedAt: last.createdAt, cursorId: last.id },
+    })
+    setListLoadMoreLoading(false)
+    if (listOwnerRef.current !== ownerAtStart) {
+      return
+    }
+    if (!result.ok) {
+      return
+    }
+    setDiaries((prev) => {
+      const existing = new Set(prev.map((entry) => entry.id))
+      const appended = result.data.items.filter((entry) => !existing.has(entry.id))
+      return [...prev, ...appended]
+    })
+    setListHasMore(result.data.hasMore)
+  }, [diaries, listHasMore, listLoadMoreLoading])
 
   useEffect(() => {
     registerClear(clearDiary)
@@ -115,6 +149,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     try {
       const response = await fetch('/api/emotions/analyze', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),
       })
@@ -215,8 +250,9 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
             placeholder="오늘 있었던 일을 편하게 적어 보세요."
           />
           {resultVisible && emotion && (
-            <p className="emotion-result" aria-live="polite">
-              대표 감정: {emotion}
+            <p className="emotion-result emotion-result--preview" aria-live="polite">
+              <span className="emotion-result__label">대표 감정</span>
+              <span className="emotion-result__value">{emotion}</span>
             </p>
           )}
           {error && (
@@ -230,13 +266,18 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
               <strong className="composer-hint__label"> 분석하고 저장</strong>은 내 일기에 남겨요.
             </p>
           )}
-          <div className="btn-row">
+          <div className="btn-row btn-row--composer btn-row--start">
             {authUser ? (
               <>
-                <button type="button" className="btn btn-primary" onClick={() => void handleSave()} disabled={!canSave}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn--emphasis"
+                  onClick={() => void handleSave()}
+                  disabled={!canSave}
+                >
                   {saving ? '저장 중…' : '분석하고 저장'}
                 </button>
-                <button type="submit" className="btn btn-secondary" disabled={!canAnalyze}>
+                <button type="submit" className="btn btn-secondary btn--preview" disabled={!canAnalyze}>
                   {loading ? '분석 중…' : '대표 감정 확인'}
                 </button>
               </>
@@ -263,6 +304,9 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           key={authUser.id}
           diaries={diaries}
           listLoading={listLoading}
+          listHasMore={listHasMore}
+          listLoadMoreLoading={listLoadMoreLoading}
+          onLoadMore={() => void loadMoreDiaries()}
           listOwnerRef={listOwnerRef}
           onDiaryUpdated={(entry) => {
             setDiaries((prev) => prev.map((item) => (item.id === entry.id ? entry : item)))

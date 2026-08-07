@@ -4,6 +4,9 @@ import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
 type DiaryListSectionProps = {
   diaries: DiaryResponse[]
   listLoading: boolean
+  listHasMore: boolean
+  listLoadMoreLoading: boolean
+  onLoadMore: () => void
   listOwnerRef: MutableRefObject<number | null>
   onDiaryUpdated: (entry: DiaryResponse) => void
   onDiaryRemoved: (id: number) => void
@@ -21,6 +24,9 @@ function formatCreatedAt(iso: string): string {
 export default function DiaryListSection({
   diaries,
   listLoading,
+  listHasMore,
+  listLoadMoreLoading,
+  onLoadMore,
   listOwnerRef,
   onDiaryUpdated,
   onDiaryRemoved,
@@ -172,8 +178,8 @@ export default function DiaryListSection({
               </>
             ) : (
               <>
-                <p className="item-body">{entry.content}</p>
-                <div className="btn-row btn-row--start">
+                <p className="item-body diary-item__body">{entry.content}</p>
+                <div className="btn-row btn-row--start diary-item__actions">
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -196,6 +202,18 @@ export default function DiaryListSection({
           </li>
         ))}
       </ul>
+      {listHasMore && (
+        <div className="btn-row btn-row--start diary-list__more">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onLoadMore}
+            disabled={listLoadMoreLoading || listLoading}
+          >
+            {listLoadMoreLoading ? '불러오는 중…' : '더보기'}
+          </button>
+        </div>
+      )}
     </section>
   )
 }
