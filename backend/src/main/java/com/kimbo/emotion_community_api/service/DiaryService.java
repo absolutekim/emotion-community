@@ -10,10 +10,10 @@ import java.util.TimeZone;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.EntityManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.kimbo.emotion_community_api.dao.DiaryRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
@@ -27,32 +27,53 @@ import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableException;
 import com.kimbo.emotion_community_api.support.DiaryLocalDates;
 
+import jakarta.servlet.http.HttpSession;
+
 @Service
 public class DiaryService {
 
 	private final DiaryRepository diaryRepository;
 	private final UserRepository userRepository;
 	private final EmotionInferenceService emotionInferenceService;
+	private final EmotionPreviewSessionCache previewSessionCache;
 	private final EntityManager entityManager;
 
 	public DiaryService(
 			DiaryRepository diaryRepository,
 			UserRepository userRepository,
 			EmotionInferenceService emotionInferenceService,
+			EmotionPreviewSessionCache previewSessionCache,
 			EntityManager entityManager) {
 		this.diaryRepository = diaryRepository;
 		this.userRepository = userRepository;
 		this.emotionInferenceService = emotionInferenceService;
+		this.previewSessionCache = previewSessionCache;
 		this.entityManager = entityManager;
 	}
 
 	@Transactional
-	public DiaryResponse create(long userId, CreateDiaryRequest request) {
+	public DiaryResponse create(long userId, CreateDiaryRequest request, HttpSession session) {
 		String content = request.content() == null ? "" : request.content().trim();
 		if (content.isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Content must not be blank");
 		}
 
+		String emotion = resolveEmotionForCreate(userId, content, session);
+
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+
+		Diary saved = diaryRepository.save(new Diary(user, content, emotion));
+		return toResponse(saved);
+	}
+
+	private String resolveEmotionForCreate(long userId, String content, HttpSession session) {
+		if (session != null) {
+			var cached = previewSessionCache.consumeMatchingEmotion(session, userId, content);
+			if (cached.isPresent()) {
+				return cached.get();
+			}
+		}
 		AnalyzeEmotionResponse analyzed;
 		try {
 			analyzed = emotionInferenceService.analyze(content);
@@ -60,12 +81,7 @@ public class DiaryService {
 		catch (EmotionInferenceUnavailableException ex) {
 			throw ex;
 		}
-
-		User user = userRepository.findById(userId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-
-		Diary saved = diaryRepository.save(new Diary(user, content, analyzed.emotion()));
-		return toResponse(saved);
+		return analyzed.emotion();
 	}
 
 	@Transactional(readOnly = true)
@@ -188,6 +204,7 @@ public class DiaryService {
 		return cursorForDatabase(anchor.getCreatedAt());
 	}
 
+	/** Aligns instants with MySQL TIMESTAMP (second precision) for keyset predicates. */
 	private static Instant cursorForDatabase(Instant instant) {
 		return instant.truncatedTo(ChronoUnit.SECONDS);
 	}
