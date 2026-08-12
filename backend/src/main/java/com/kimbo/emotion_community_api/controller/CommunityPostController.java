@@ -21,6 +21,7 @@ import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
 import com.kimbo.emotion_community_api.security.CsrfGuard;
+import com.kimbo.emotion_community_api.service.CommunityPostRecommendService;
 import com.kimbo.emotion_community_api.service.CommunityPostService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,14 +32,18 @@ import jakarta.validation.Valid;
 public class CommunityPostController {
 
 	private final CommunityPostService communityPostService;
+	private final CommunityPostRecommendService communityPostRecommendService;
 
-	public CommunityPostController(CommunityPostService communityPostService) {
+	public CommunityPostController(
+			CommunityPostService communityPostService,
+			CommunityPostRecommendService communityPostRecommendService) {
 		this.communityPostService = communityPostService;
+		this.communityPostRecommendService = communityPostRecommendService;
 	}
 
 	@GetMapping
 	public List<CommunityPostResponse> list() {
-		return communityPostService.listPublic();
+		return communityPostService.listPublic(optionalCurrentUserId().orElse(null));
 	}
 
 	@PostMapping
@@ -60,6 +65,22 @@ public class CommunityPostController {
 		return communityPostService.update(userId, id, request);
 	}
 
+	@PostMapping("/{id}/recommend")
+	public ResponseEntity<Void> recommend(@PathVariable long id, HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		long userId = currentUserId();
+		communityPostRecommendService.recommend(userId, id);
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/{id}/recommend")
+	public ResponseEntity<Void> cancelRecommend(@PathVariable long id, HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		long userId = currentUserId();
+		communityPostRecommendService.cancelRecommend(userId, id);
+		return ResponseEntity.noContent().build();
+	}
+
 	@DeleteMapping("/{id}")
 	public ResponseEntity<Void> delete(@PathVariable long id, HttpServletRequest httpRequest) {
 		CsrfGuard.requireMatchingHeader(httpRequest);
@@ -69,11 +90,16 @@ public class CommunityPostController {
 	}
 
 	private long currentUserId() {
+		return optionalCurrentUserId()
+				.orElseThrow(() -> new BadCredentialsException("Not authenticated"));
+	}
+
+	private java.util.Optional<Long> optionalCurrentUserId() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication == null || !authentication.isAuthenticated()
 				|| !(authentication.getPrincipal() instanceof AppUserDetails principal)) {
-			throw new BadCredentialsException("Not authenticated");
+			return java.util.Optional.empty();
 		}
-		return principal.getUser().getId();
+		return java.util.Optional.of(principal.getUser().getId());
 	}
 }

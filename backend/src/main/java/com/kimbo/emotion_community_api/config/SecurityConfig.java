@@ -65,6 +65,8 @@ public class SecurityConfig {
 						.requestMatchers("/api/diaries", "/api/diaries/**").authenticated()
 						.requestMatchers(HttpMethod.GET, "/api/community/posts").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/community/posts/*/comments").permitAll()
+												.requestMatchers(HttpMethod.POST, "/api/community/posts/*/recommend").authenticated()
+						.requestMatchers(HttpMethod.DELETE, "/api/community/posts/*/recommend").authenticated()
 						.requestMatchers(HttpMethod.POST, "/api/community/posts").authenticated()
 						.requestMatchers(HttpMethod.POST, "/api/community/posts/*/comments").authenticated()
 						.requestMatchers(HttpMethod.PUT, "/api/community/posts/**").authenticated()
