@@ -1,12 +1,16 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.kimbo.emotion_community_api.dao.CommunityPostRecommendRepository;
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
@@ -20,10 +24,15 @@ import com.kimbo.emotion_community_api.support.NicknamePolicy;
 public class CommunityPostService {
 
 	private final CommunityPostRepository communityPostRepository;
+	private final CommunityPostRecommendRepository communityPostRecommendRepository;
 	private final UserRepository userRepository;
 
-	public CommunityPostService(CommunityPostRepository communityPostRepository, UserRepository userRepository) {
+	public CommunityPostService(
+			CommunityPostRepository communityPostRepository,
+			CommunityPostRecommendRepository communityPostRecommendRepository,
+			UserRepository userRepository) {
 		this.communityPostRepository = communityPostRepository;
+		this.communityPostRecommendRepository = communityPostRecommendRepository;
 		this.userRepository = userRepository;
 	}
 
@@ -39,18 +48,26 @@ public class CommunityPostService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
 		CommunityPost saved = communityPostRepository.save(new CommunityPost(author, title, body));
-		return toResponse(saved);
-	}
-
-	@Transactional(readOnly = true)
-	public List<CommunityPostResponse> listPublic() {
-		return listPublic(null);
+		return toResponse(saved, 0, false);
 	}
 
 	@Transactional(readOnly = true)
 	public List<CommunityPostResponse> listPublic(Long viewerUserId) {
-		return communityPostRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
-				.map(this::toResponse)
+		List<CommunityPost> posts = communityPostRepository.findAllByOrderByCreatedAtDescIdDesc();
+		if (posts.isEmpty()) {
+			return List.of();
+		}
+		List<Long> postIds = posts.stream().map(CommunityPost::getId).toList();
+		Map<Long, Long> countsByPostId = loadRecommendCounts(postIds);
+		Set<Long> recommendedPostIds = viewerUserId == null
+				? Set.of()
+				: communityPostRecommendRepository.findPostIdsRecommendedByUser(viewerUserId, postIds);
+
+		return posts.stream()
+				.map(post -> toResponse(
+						post,
+						countsByPostId.getOrDefault(post.getId(), 0L),
+						recommendedPostIds.contains(post.getId())))
 				.toList();
 	}
 
@@ -66,7 +83,9 @@ public class CommunityPostService {
 		}
 
 		post.updateTitleAndBody(title, body);
-		return toResponse(post);
+		long recommendCount = recommendCountForPost(post.getId());
+		boolean recommendedByMe = communityPostRecommendRepository.existsByPost_IdAndUser_Id(post.getId(), userId);
+		return toResponse(post, recommendCount, recommendedByMe);
 	}
 
 	@Transactional
@@ -76,7 +95,21 @@ public class CommunityPostService {
 		communityPostRepository.delete(post);
 	}
 
-	private CommunityPostResponse toResponse(CommunityPost post) {
+	private Map<Long, Long> loadRecommendCounts(List<Long> postIds) {
+		Map<Long, Long> counts = new HashMap<>();
+		for (Object[] row : communityPostRecommendRepository.countGroupedByPostId(postIds)) {
+			long postId = (Long) row[0];
+			long count = (Long) row[1];
+			counts.put(postId, count);
+		}
+		return counts;
+	}
+
+	private long recommendCountForPost(long postId) {
+		return loadRecommendCounts(List.of(postId)).getOrDefault(postId, 0L);
+	}
+
+	private CommunityPostResponse toResponse(CommunityPost post, long recommendCount, boolean recommendedByMe) {
 		User author = post.getAuthor();
 		return new CommunityPostResponse(
 				post.getId(),
@@ -84,6 +117,8 @@ public class CommunityPostService {
 				post.getBody(),
 				author.getId(),
 				NicknamePolicy.publicDisplayName(author),
-				post.getCreatedAt());
+				post.getCreatedAt(),
+				recommendCount,
+				recommendedByMe);
 	}
 }
