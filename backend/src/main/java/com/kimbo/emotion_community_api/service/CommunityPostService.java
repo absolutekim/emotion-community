@@ -53,7 +53,7 @@ public class CommunityPostService {
 
 	@Transactional(readOnly = true)
 	public List<CommunityPostResponse> listPublic(Long viewerUserId) {
-		List<CommunityPost> posts = communityPostRepository.findAllByOrderByCreatedAtDescIdDesc();
+		List<CommunityPost> posts = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc();
 		if (posts.isEmpty()) {
 			return List.of();
 		}
