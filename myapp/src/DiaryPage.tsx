@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { createDiary, fetchDiaryPage, type DiaryResponse } from './api/diaries.ts'
 import DiaryEmotionCalendar from './DiaryEmotionCalendar.tsx'
+import MyCommunityActivitySection from './MyCommunityActivitySection.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
 import NicknameSettingsCard from './NicknameSettingsCard.tsx'
@@ -290,6 +291,14 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         </form>
       </div>
 
+      {authUser && (
+        <MyCommunityActivitySection
+          key={`community-${authUser.id}`}
+          userId={authUser.id}
+          listOwnerRef={listOwnerRef}
+          onAuthCleared={clearDiary}
+        />
+      )}
       {authUser && (
         <DiaryEmotionCalendar
           key={`cal-${authUser.id}`}

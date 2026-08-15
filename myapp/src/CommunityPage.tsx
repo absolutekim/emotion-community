@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { parseCommunityFocusSearchParams } from './communityFocus.ts'
 import { createCommunityPost, fetchCommunityPosts, type CommunityPostResponse } from './api/community.ts'
 import CommunityPostListSection from './CommunityPostListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
@@ -8,6 +10,16 @@ type CommunityPageProps = {
 }
 
 export default function CommunityPage({ authUser }: CommunityPageProps) {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const focusTarget = useMemo(
+    () => parseCommunityFocusSearchParams(searchParams),
+    [searchParams],
+  )
+  const handleFocusHandled = useCallback(() => {
+    navigate('/community', { replace: true })
+  }, [navigate])
+
   const [posts, setPosts] = useState<CommunityPostResponse[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -85,7 +97,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   }
 
   return (
-    <main className="app-main-inner">
+    <main className="app-main-inner page-community">
       <h1 className="page-title">커뮤니티</h1>
 
       <section className="card community-feed">
@@ -104,6 +116,8 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
             posts={posts}
             authUser={authUser}
             listOwnerRef={listOwnerRef}
+            focusTarget={focusTarget}
+            onFocusHandled={handleFocusHandled}
             onPostUpdated={(post) => {
               setPosts((prev) => prev.map((item) => (item.id === post.id ? post : item)))
             }}
