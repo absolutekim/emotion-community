@@ -27,14 +27,17 @@ public class CommunityPostCommentService {
 	private final CommunityPostCommentRepository commentRepository;
 	private final CommunityPostRepository postRepository;
 	private final UserRepository userRepository;
+	private final CommunityReplyNotificationService replyNotificationService;
 
 	public CommunityPostCommentService(
 			CommunityPostCommentRepository commentRepository,
 			CommunityPostRepository postRepository,
-			UserRepository userRepository) {
+			UserRepository userRepository,
+			CommunityReplyNotificationService replyNotificationService) {
 		this.commentRepository = commentRepository;
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
+		this.replyNotificationService = replyNotificationService;
 	}
 
 	@Transactional(readOnly = true)
@@ -63,6 +66,9 @@ public class CommunityPostCommentService {
 		CommunityPostComment parent = resolveParentForNewComment(request.parentId(), post);
 
 		CommunityPostComment saved = commentRepository.save(new CommunityPostComment(post, author, body, parent));
+		if (parent != null) {
+			replyNotificationService.createForReplyIfNeeded(parent, saved);
+		}
 		return toResponse(saved);
 	}
 
