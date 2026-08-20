@@ -11,7 +11,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.kimbo.emotion_community_api.dao.CommunityReplyNotificationRepository;
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostCommentRequest;
@@ -27,9 +26,6 @@ class CommunityReplyNotificationTest {
 
 	@Autowired
 	private CommunityReplyNotificationService notificationService;
-
-	@Autowired
-	private CommunityReplyNotificationRepository notificationRepository;
 
 	@Autowired
 	private CommunityPostRepository postRepository;
@@ -81,13 +77,17 @@ class CommunityReplyNotificationTest {
 	void selfReplyCreatesNoNotification() {
 		var root = commentService.create(userA.getId(), postId, new CreateCommunityPostCommentRequest("root"));
 		commentService.create(userA.getId(), postId, new CreateCommunityPostCommentRequest("self", root.id()));
-		assertThat(notificationRepository.count()).isZero();
+		assertThat(notificationService.listForRecipient(userA.getId())).isEmpty();
+		assertThat(notificationService.listForRecipient(userB.getId())).isEmpty();
+		assertThat(notificationService.listForRecipient(userC.getId())).isEmpty();
 	}
 
 	@Test
 	void topLevelCommentCreatesNoNotification() {
 		commentService.create(userB.getId(), postId, new CreateCommunityPostCommentRequest("only"));
-		assertThat(notificationRepository.count()).isZero();
+		assertThat(notificationService.listForRecipient(userA.getId())).isEmpty();
+		assertThat(notificationService.listForRecipient(userB.getId())).isEmpty();
+		assertThat(notificationService.listForRecipient(userC.getId())).isEmpty();
 	}
 
 	@Test
