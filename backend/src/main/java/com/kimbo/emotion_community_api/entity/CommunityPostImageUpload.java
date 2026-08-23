@@ -1,0 +1,88 @@
+package com.kimbo.emotion_community_api.entity;
+
+import java.time.Instant;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "community_post_image_uploads")
+public class CommunityPostImageUpload {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "user_id", nullable = false)
+	private User user;
+
+	@Column(name = "object_key", nullable = false, length = 512, unique = true)
+	private String objectKey;
+
+	@Column(name = "declared_content_type", nullable = false, length = 64)
+	private String declaredContentType;
+
+	@Column(name = "declared_content_length", nullable = false)
+	private long declaredContentLength;
+
+	@Column(name = "created_at", nullable = false)
+	private Instant createdAt = Instant.now();
+
+	@Column(name = "attached_post_id")
+	private Long attachedPostId;
+
+	protected CommunityPostImageUpload() {
+	}
+
+	public CommunityPostImageUpload(User user, String objectKey, String declaredContentType, long declaredContentLength) {
+		this.user = user;
+		this.objectKey = objectKey;
+		this.declaredContentType = declaredContentType;
+		this.declaredContentLength = declaredContentLength;
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public User getUser() {
+		return user;
+	}
+
+	public String getObjectKey() {
+		return objectKey;
+	}
+
+	public String getDeclaredContentType() {
+		return declaredContentType;
+	}
+
+	public long getDeclaredContentLength() {
+		return declaredContentLength;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
+	}
+
+	public Long getAttachedPostId() {
+		return attachedPostId;
+	}
+
+	public boolean isPending() {
+		return attachedPostId == null;
+	}
+
+	public void markAttached(long postId, String finalObjectKey) {
+		this.attachedPostId = postId;
+		this.objectKey = finalObjectKey;
+	}
+}

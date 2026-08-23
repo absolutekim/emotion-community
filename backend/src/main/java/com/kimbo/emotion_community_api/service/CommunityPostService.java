@@ -26,14 +26,17 @@ public class CommunityPostService {
 	private final CommunityPostRepository communityPostRepository;
 	private final CommunityPostRecommendRepository communityPostRecommendRepository;
 	private final UserRepository userRepository;
+	private final CommunityPostImageService communityPostImageService;
 
 	public CommunityPostService(
 			CommunityPostRepository communityPostRepository,
 			CommunityPostRecommendRepository communityPostRecommendRepository,
-			UserRepository userRepository) {
+			UserRepository userRepository,
+			CommunityPostImageService communityPostImageService) {
 		this.communityPostRepository = communityPostRepository;
 		this.communityPostRecommendRepository = communityPostRecommendRepository;
 		this.userRepository = userRepository;
+		this.communityPostImageService = communityPostImageService;
 	}
 
 	@Transactional
@@ -47,7 +50,15 @@ public class CommunityPostService {
 		User author = userRepository.findById(userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
-		CommunityPost saved = communityPostRepository.save(new CommunityPost(author, title, body));
+		CommunityPost post = new CommunityPost(author, title, body);
+		CommunityPost saved = communityPostRepository.save(post);
+
+		if (request.imageUploadId() != null) {
+			String imageKey = communityPostImageService.attachPendingUpload(
+					userId, request.imageUploadId(), saved.getId());
+			saved.setImageObjectKey(imageKey);
+		}
+
 		return toResponse(saved, 0, false);
 	}
 
@@ -92,7 +103,9 @@ public class CommunityPostService {
 	public void delete(long userId, long postId) {
 		CommunityPost post = communityPostRepository.findByIdAndAuthor_Id(postId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		String imageKey = post.getImageObjectKey();
 		communityPostRepository.delete(post);
+		communityPostImageService.deletePostImage(imageKey);
 	}
 
 	private Map<Long, Long> loadRecommendCounts(List<Long> postIds) {
@@ -111,6 +124,7 @@ public class CommunityPostService {
 
 	private CommunityPostResponse toResponse(CommunityPost post, long recommendCount, boolean recommendedByMe) {
 		User author = post.getAuthor();
+		String imageViewUrl = communityPostImageService.presignViewUrl(post.getImageObjectKey());
 		return new CommunityPostResponse(
 				post.getId(),
 				post.getTitle(),
@@ -119,6 +133,7 @@ public class CommunityPostService {
 				NicknamePolicy.publicDisplayName(author),
 				post.getCreatedAt(),
 				recommendCount,
-				recommendedByMe);
+				recommendedByMe,
+				imageViewUrl);
 	}
 }
