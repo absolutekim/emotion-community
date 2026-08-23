@@ -701,6 +701,14 @@ export default function CommunityPostListSection({
                   {post.authorDisplayName} · {formatCreatedAt(post.createdAt)}
                 </p>
                 <p className="post-body">{post.body}</p>
+                {post.imageViewUrl && (
+                  <img
+                    src={post.imageViewUrl}
+                    alt={`${post.title} 첨부 사진`}
+                    className="post-image"
+                    loading="lazy"
+                  />
+                )}
                 <div className="post-recommend" aria-label={`추천 ${post.recommendCount}개`}>
                   <span className="post-recommend__count">추천 {post.recommendCount}</span>
                   {authUser !== null && (
