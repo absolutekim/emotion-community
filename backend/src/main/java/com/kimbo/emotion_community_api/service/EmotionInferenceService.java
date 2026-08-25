@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClientException;
 
 import com.kimbo.emotion_community_api.dto.AnalyzeEmotionResponse;
 import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableException;
+import com.kimbo.emotion_community_api.support.EmotionInferenceOutboundCounter;
 
 @Service
 public class EmotionInferenceService {
@@ -18,13 +19,18 @@ public class EmotionInferenceService {
 	private static final Logger log = LoggerFactory.getLogger(EmotionInferenceService.class);
 
 	private final RestClient emotionInferenceRestClient;
+	private final EmotionInferenceOutboundCounter outboundCounter;
 
-	public EmotionInferenceService(RestClient emotionInferenceRestClient) {
+	public EmotionInferenceService(
+			RestClient emotionInferenceRestClient,
+			EmotionInferenceOutboundCounter outboundCounter) {
 		this.emotionInferenceRestClient = emotionInferenceRestClient;
+		this.outboundCounter = outboundCounter;
 	}
 
 	public AnalyzeEmotionResponse analyze(String content) {
-		log.debug("emotion-inference-outbound-call");
+		outboundCounter.increment();
+		log.info("emotion-inference-outbound-call count={}", outboundCounter.get());
 		try {
 			AnalyzeEmotionResponse response = emotionInferenceRestClient.post()
 					.uri("/api/emotions/analyze")
