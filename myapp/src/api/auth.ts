@@ -1,6 +1,7 @@
 export type UserResponse = {
   id: number
   loginId: string
+  nickname: string | null
 }
 
 export type CsrfResponse = {
@@ -68,6 +69,7 @@ export async function fetchMe(): Promise<MeResult> {
 export async function signup(
   loginId: string,
   password: string,
+  nickname: string,
 ): Promise<AuthActionResult<UserResponse>> {
   try {
     const csrf = await fetchCsrf()
@@ -78,7 +80,7 @@ export async function signup(
         'Content-Type': 'application/json',
         [csrf.headerName]: csrf.token,
       },
-      body: JSON.stringify({ loginId, password }),
+      body: JSON.stringify({ loginId, password, nickname }),
     })
     if (response.status === 201) {
       return { ok: true, data: (await response.json()) as UserResponse }
@@ -132,6 +134,39 @@ export async function login(
       ok: false,
       status: response.status,
       message: message ?? '로그인에 실패했습니다.',
+    }
+  } catch {
+    return { ok: false, status: 0, message: '서버에 연결할 수 없습니다.' }
+  }
+}
+
+export async function updateNickname(nickname: string): Promise<AuthActionResult<UserResponse>> {
+  try {
+    const csrf = await fetchCsrf()
+    const response = await fetch('/api/auth/nickname', {
+      method: 'PATCH',
+      credentials,
+      headers: {
+        'Content-Type': 'application/json',
+        [csrf.headerName]: csrf.token,
+      },
+      body: JSON.stringify({ nickname }),
+    })
+    if (response.ok) {
+      return { ok: true, data: (await response.json()) as UserResponse }
+    }
+    const message = await readMessage(response)
+    if (response.status === 400) {
+      return {
+        ok: false,
+        status: 400,
+        message: message ?? '닉네임은 2자 이상 20자 이하여야 합니다.',
+      }
+    }
+    return {
+      ok: false,
+      status: response.status,
+      message: message ?? '닉네임 저장에 실패했습니다.',
     }
   } catch {
     return { ok: false, status: 0, message: '서버에 연결할 수 없습니다.' }

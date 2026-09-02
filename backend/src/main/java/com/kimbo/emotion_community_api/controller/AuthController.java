@@ -6,6 +6,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimbo.emotion_community_api.dto.CsrfResponse;
 import com.kimbo.emotion_community_api.dto.LoginRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
+import com.kimbo.emotion_community_api.dto.UpdateNicknameRequest;
 import com.kimbo.emotion_community_api.dto.UserResponse;
 import com.kimbo.emotion_community_api.security.CsrfGuard;
 import com.kimbo.emotion_community_api.service.AuthService;
@@ -59,6 +61,14 @@ public class AuthController {
 	@GetMapping("/me")
 	public UserResponse me() {
 		return authService.currentUser();
+	}
+
+	@PatchMapping("/nickname")
+	public UserResponse updateNickname(
+			@Valid @RequestBody UpdateNicknameRequest request,
+			HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		return authService.updateNickname(request);
 	}
 
 	@PostMapping("/logout")

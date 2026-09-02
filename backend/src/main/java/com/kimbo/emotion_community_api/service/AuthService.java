@@ -15,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.LoginRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
+import com.kimbo.emotion_community_api.dto.UpdateNicknameRequest;
 import com.kimbo.emotion_community_api.dto.UserResponse;
+import com.kimbo.emotion_community_api.support.NicknamePolicy;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.exception.DuplicateLoginIdException;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
@@ -49,14 +51,16 @@ public class AuthService {
 			throw new DuplicateLoginIdException();
 		}
 
+		String nickname = NicknamePolicy.normalizeAndValidate(request.nickname());
 		User user = new User(loginId, passwordEncoder.encode(request.password()));
+		user.setNickname(nickname);
 		try {
 			user = userRepository.save(user);
 		}
 		catch (DataIntegrityViolationException ex) {
 			throw new DuplicateLoginIdException();
 		}
-		return new UserResponse(user.getId(), user.getLoginId());
+		return toUserResponse(user);
 	}
 
 	public UserResponse login(LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
@@ -74,7 +78,7 @@ public class AuthService {
 
 			AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
 			User user = principal.getUser();
-			return new UserResponse(user.getId(), user.getLoginId());
+			return toUserResponse(user);
 		}
 		catch (BadCredentialsException ex) {
 			throw new BadCredentialsException("Invalid login id or password", ex);
@@ -88,6 +92,23 @@ public class AuthService {
 			throw new BadCredentialsException("Not authenticated");
 		}
 		User user = principal.getUser();
-		return new UserResponse(user.getId(), user.getLoginId());
+		return toUserResponse(userRepository.findById(user.getId()).orElse(user));
+	}
+
+	@Transactional
+	public UserResponse updateNickname(UpdateNicknameRequest request) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !(authentication.getPrincipal() instanceof AppUserDetails principal)) {
+			throw new BadCredentialsException("Not authenticated");
+		}
+		User user = userRepository.findById(principal.getUser().getId())
+				.orElseThrow(() -> new BadCredentialsException("Not authenticated"));
+		user.setNickname(NicknamePolicy.normalizeAndValidate(request.nickname()));
+		return toUserResponse(user);
+	}
+
+	private static UserResponse toUserResponse(User user) {
+		return new UserResponse(user.getId(), user.getLoginId(), user.getNickname());
 	}
 }

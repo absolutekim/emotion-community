@@ -15,6 +15,7 @@ import com.kimbo.emotion_community_api.dto.CreateCommunityPostCommentRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.CommunityPostComment;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.NicknamePolicy;
 
 @Service
 public class CommunityPostCommentService {
@@ -67,11 +68,13 @@ public class CommunityPostCommentService {
 	}
 
 	private CommunityPostCommentResponse toResponse(CommunityPostComment comment) {
+		User author = comment.getAuthor();
 		return new CommunityPostCommentResponse(
 				comment.getId(),
 				comment.getPost().getId(),
 				comment.getBody(),
-				comment.getAuthor().getLoginId(),
+				author.getId(),
+				NicknamePolicy.publicDisplayName(author),
 				comment.getCreatedAt());
 	}
 }

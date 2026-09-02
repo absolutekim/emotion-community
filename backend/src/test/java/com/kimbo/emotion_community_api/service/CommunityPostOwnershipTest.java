@@ -19,6 +19,7 @@ import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.NicknamePolicy;
 
 @SpringBootTest
 @Transactional
@@ -80,7 +81,8 @@ class CommunityPostOwnershipTest {
 
 		assertThat(response.title()).isEqualTo("updated title");
 		assertThat(response.body()).isEqualTo("updated body");
-		assertThat(response.authorLoginId()).isEqualTo("post_owner_a");
+		assertThat(response.authorUserId()).isEqualTo(userA.getId());
+		assertThat(response.authorDisplayName()).isEqualTo(NicknamePolicy.PUBLIC_FALLBACK);
 		assertThat(response.createdAt()).isEqualTo(createdAtA);
 
 		CommunityPost inDb = communityPostRepository.findById(postIdA).orElseThrow();
@@ -111,6 +113,21 @@ class CommunityPostOwnershipTest {
 	void createStillWorks() {
 		var created = communityPostService.create(userA.getId(), new CreateCommunityPostRequest("new", "content"));
 		assertThat(created.title()).isEqualTo("new");
-		assertThat(created.authorLoginId()).isEqualTo("post_owner_a");
+		assertThat(created.authorUserId()).isEqualTo(userA.getId());
+		assertThat(created.authorDisplayName()).isEqualTo(NicknamePolicy.PUBLIC_FALLBACK);
+	}
+
+	@Test
+	void authorDisplayNameUsesCurrentNickname() {
+		userA.setNickname("별명테스트");
+		userRepository.saveAndFlush(userA);
+
+		var listed = communityPostService.listPublic(null).stream()
+				.filter(p -> p.id() == postIdA)
+				.findFirst()
+				.orElseThrow();
+
+		assertThat(listed.authorDisplayName()).isEqualTo("별명테스트");
+		assertThat(listed.authorUserId()).isEqualTo(userA.getId());
 	}
 }
