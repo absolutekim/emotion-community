@@ -2,6 +2,8 @@ package com.kimbo.emotion_community_api.service;
 
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -13,6 +15,8 @@ import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableExce
 @Service
 public class EmotionInferenceService {
 
+	private static final Logger log = LoggerFactory.getLogger(EmotionInferenceService.class);
+
 	private final RestClient emotionInferenceRestClient;
 
 	public EmotionInferenceService(RestClient emotionInferenceRestClient) {
@@ -20,6 +24,7 @@ public class EmotionInferenceService {
 	}
 
 	public AnalyzeEmotionResponse analyze(String content) {
+		log.debug("emotion-inference-outbound-call");
 		try {
 			AnalyzeEmotionResponse response = emotionInferenceRestClient.post()
 					.uri("/api/emotions/analyze")

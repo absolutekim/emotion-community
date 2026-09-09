@@ -47,7 +47,7 @@ public class DiaryController {
 		CsrfGuard.requireMatchingHeader(httpRequest);
 		long userId = currentUserId();
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(diaryService.create(userId, request));
+				.body(diaryService.create(userId, request, httpRequest.getSession(false)));
 	}
 
 	@GetMapping
