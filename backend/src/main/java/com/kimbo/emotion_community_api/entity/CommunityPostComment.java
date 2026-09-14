@@ -35,6 +35,13 @@ public class CommunityPostComment {
 	@Column(nullable = false, columnDefinition = "TEXT")
 	private String body;
 
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "parent_id")
+	private CommunityPostComment parent;
+
+	@Column(nullable = false)
+	private boolean deleted = false;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt = Instant.now();
 
@@ -42,9 +49,18 @@ public class CommunityPostComment {
 	}
 
 	public CommunityPostComment(CommunityPost post, User author, String body) {
+		this(post, author, body, null);
+	}
+
+	public CommunityPostComment(
+			CommunityPost post,
+			User author,
+			String body,
+			CommunityPostComment parent) {
 		this.post = post;
 		this.author = author;
 		this.body = body;
+		this.parent = parent;
 	}
 
 	public Long getId() {
@@ -65,5 +81,21 @@ public class CommunityPostComment {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public void updateBody(String body) {
+		this.body = body;
+	}
+
+	public CommunityPostComment getParent() {
+		return parent;
+	}
+
+	public boolean isDeleted() {
+		return deleted;
+	}
+
+	public void markDeleted() {
+		this.deleted = true;
 	}
 }

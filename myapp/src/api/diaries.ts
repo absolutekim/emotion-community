@@ -1,3 +1,4 @@
+import { diaryDisplayTimeZone } from '../diaryDate.ts'
 import { fetchCsrf, type UserResponse } from './auth.ts'
 
 export type DiaryResponse = {
@@ -9,13 +10,34 @@ export type DiaryResponse = {
 
 const credentials = 'include' as const
 
+export type DiaryListPage = {
+  items: DiaryResponse[]
+  hasMore: boolean
+}
+
 export type DiaryListResult =
+  | { ok: true; data: DiaryListPage }
+  | { ok: false; status: number }
+
+export type DiaryPageCursor = {
+  cursorCreatedAt: string
+  cursorId: number
+}
+
+export type DiaryCalendarResult =
   | { ok: true; data: DiaryResponse[] }
   | { ok: false; status: number }
 
-export async function fetchDiaries(): Promise<DiaryListResult> {
+export async function fetchDiaryCalendarMonth(
+  year: number,
+  month: number,
+): Promise<DiaryCalendarResult> {
+  const timeZone = encodeURIComponent(diaryDisplayTimeZone())
   try {
-    const response = await fetch('/api/diaries', { credentials })
+    const response = await fetch(
+      `/api/diaries/calendar?year=${year}&month=${month}&timeZone=${timeZone}`,
+      { credentials },
+    )
     if (response.status === 401) {
       return { ok: false, status: 401 }
     }
@@ -23,6 +45,31 @@ export async function fetchDiaries(): Promise<DiaryListResult> {
       return { ok: false, status: response.status }
     }
     return { ok: true, data: (await response.json()) as DiaryResponse[] }
+  } catch {
+    return { ok: false, status: 0 }
+  }
+}
+
+export async function fetchDiaryPage(options?: {
+  limit?: number
+  cursor?: DiaryPageCursor | null
+}): Promise<DiaryListResult> {
+  try {
+    const params = new URLSearchParams()
+    const limit = options?.limit ?? 20
+    params.set('limit', String(limit))
+    if (options?.cursor) {
+      params.set('cursorCreatedAt', options.cursor.cursorCreatedAt)
+      params.set('cursorId', String(options.cursor.cursorId))
+    }
+    const response = await fetch(`/api/diaries?${params.toString()}`, { credentials })
+    if (response.status === 401) {
+      return { ok: false, status: 401 }
+    }
+    if (!response.ok) {
+      return { ok: false, status: response.status }
+    }
+    return { ok: true, data: (await response.json()) as DiaryListPage }
   } catch {
     return { ok: false, status: 0 }
   }
