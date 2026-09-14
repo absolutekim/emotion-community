@@ -5,7 +5,10 @@ import java.time.Instant;
 public record CommunityPostCommentResponse(
 		long id,
 		long postId,
+		Long parentId,
 		String body,
-		String authorLoginId,
-		Instant createdAt) {
+		long authorUserId,
+		String authorDisplayName,
+		Instant createdAt,
+		boolean deleted) {
 }

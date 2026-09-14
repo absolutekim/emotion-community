@@ -2,6 +2,8 @@ package com.kimbo.emotion_community_api.service;
 
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -9,17 +11,26 @@ import org.springframework.web.client.RestClientException;
 
 import com.kimbo.emotion_community_api.dto.AnalyzeEmotionResponse;
 import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableException;
+import com.kimbo.emotion_community_api.support.EmotionInferenceOutboundCounter;
 
 @Service
 public class EmotionInferenceService {
 
-	private final RestClient emotionInferenceRestClient;
+	private static final Logger log = LoggerFactory.getLogger(EmotionInferenceService.class);
 
-	public EmotionInferenceService(RestClient emotionInferenceRestClient) {
+	private final RestClient emotionInferenceRestClient;
+	private final EmotionInferenceOutboundCounter outboundCounter;
+
+	public EmotionInferenceService(
+			RestClient emotionInferenceRestClient,
+			EmotionInferenceOutboundCounter outboundCounter) {
 		this.emotionInferenceRestClient = emotionInferenceRestClient;
+		this.outboundCounter = outboundCounter;
 	}
 
 	public AnalyzeEmotionResponse analyze(String content) {
+		outboundCounter.increment();
+		log.info("emotion-inference-outbound-call count={}", outboundCounter.get());
 		try {
 			AnalyzeEmotionResponse response = emotionInferenceRestClient.post()
 					.uri("/api/emotions/analyze")

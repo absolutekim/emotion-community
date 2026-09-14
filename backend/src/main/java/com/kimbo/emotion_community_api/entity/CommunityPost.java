@@ -30,6 +30,9 @@ public class CommunityPost {
 	@Column(nullable = false, columnDefinition = "TEXT")
 	private String body;
 
+	@Column(name = "image_object_key", length = 512)
+	private String imageObjectKey;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt = Instant.now();
 
@@ -65,5 +68,13 @@ public class CommunityPost {
 	public void updateTitleAndBody(String title, String body) {
 		this.title = title;
 		this.body = body;
+	}
+
+	public String getImageObjectKey() {
+		return imageObjectKey;
+	}
+
+	public void setImageObjectKey(String imageObjectKey) {
+		this.imageObjectKey = imageObjectKey;
 	}
 }

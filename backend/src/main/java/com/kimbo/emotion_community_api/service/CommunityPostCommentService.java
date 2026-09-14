@@ -1,6 +1,7 @@
 package com.kimbo.emotion_community_api.service;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,24 +13,31 @@ import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CommunityPostCommentResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostCommentRequest;
+import com.kimbo.emotion_community_api.dto.UpdateCommunityPostCommentRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.CommunityPostComment;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.NicknamePolicy;
 
 @Service
 public class CommunityPostCommentService {
 
+	private static final String DELETED_BODY = "삭제된 댓글입니다";
+
 	private final CommunityPostCommentRepository commentRepository;
 	private final CommunityPostRepository postRepository;
 	private final UserRepository userRepository;
+	private final CommunityReplyNotificationService replyNotificationService;
 
 	public CommunityPostCommentService(
 			CommunityPostCommentRepository commentRepository,
 			CommunityPostRepository postRepository,
-			UserRepository userRepository) {
+			UserRepository userRepository,
+			CommunityReplyNotificationService replyNotificationService) {
 		this.commentRepository = commentRepository;
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
+		this.replyNotificationService = replyNotificationService;
 	}
 
 	@Transactional(readOnly = true)
@@ -55,23 +63,79 @@ public class CommunityPostCommentService {
 		User author = userRepository.findById(userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
-		CommunityPostComment saved = commentRepository.save(new CommunityPostComment(post, author, body));
+		CommunityPostComment parent = resolveParentForNewComment(request.parentId(), post);
+
+		CommunityPostComment saved = commentRepository.save(new CommunityPostComment(post, author, body, parent));
+		if (parent != null) {
+			replyNotificationService.createForReplyIfNeeded(parent, saved);
+		}
 		return toResponse(saved);
+	}
+
+	private CommunityPostComment resolveParentForNewComment(Long parentId, CommunityPost post) {
+		if (parentId == null) {
+			return null;
+		}
+		CommunityPostComment parent = commentRepository.findById(parentId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (!Objects.equals(parent.getPost().getId(), post.getId())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parent comment belongs to another post");
+		}
+		if (parent.isDeleted()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot reply to deleted comment");
+		}
+		return parent;
+	}
+
+	@Transactional
+	public CommunityPostCommentResponse update(long userId, long commentId, UpdateCommunityPostCommentRequest request) {
+		String body = request.body() == null ? "" : request.body().trim();
+		if (body.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Comment body must not be blank");
+		}
+
+		CommunityPostComment comment = commentRepository.findByIdAndAuthor_Id(commentId, userId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (comment.isDeleted()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		comment.updateBody(body);
+		return toResponse(comment);
 	}
 
 	@Transactional
 	public void delete(long userId, long commentId) {
 		CommunityPostComment comment = commentRepository.findByIdAndAuthor_Id(commentId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (commentRepository.existsByParent_Id(commentId)) {
+			comment.markDeleted();
+			return;
+		}
 		commentRepository.delete(comment);
 	}
 
 	private CommunityPostCommentResponse toResponse(CommunityPostComment comment) {
+		Long parentId = comment.getParent() == null ? null : comment.getParent().getId();
+		if (comment.isDeleted()) {
+			return new CommunityPostCommentResponse(
+					comment.getId(),
+					comment.getPost().getId(),
+					parentId,
+					DELETED_BODY,
+					0L,
+					"",
+					comment.getCreatedAt(),
+					true);
+		}
+		User author = comment.getAuthor();
 		return new CommunityPostCommentResponse(
 				comment.getId(),
 				comment.getPost().getId(),
+				parentId,
 				comment.getBody(),
-				comment.getAuthor().getLoginId(),
-				comment.getCreatedAt());
+				author.getId(),
+				NicknamePolicy.publicDisplayName(author),
+				comment.getCreatedAt(),
+				false);
 	}
 }
