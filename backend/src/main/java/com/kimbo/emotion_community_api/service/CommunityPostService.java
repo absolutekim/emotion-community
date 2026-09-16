@@ -8,6 +8,8 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kimbo.emotion_community_api.dao.CommunityPostRecommendRepository;
@@ -104,8 +106,28 @@ public class CommunityPostService {
 		CommunityPost post = communityPostRepository.findByIdAndAuthor_Id(postId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		String imageKey = post.getImageObjectKey();
+		if (imageKey != null && !imageKey.isBlank()) {
+			communityPostImageService.retainPostImageDeleteTarget(postId, imageKey);
+		}
 		communityPostRepository.delete(post);
-		communityPostImageService.deletePostImage(imageKey);
+		schedulePostImageDeleteAfterCommit(imageKey);
+	}
+
+	private void schedulePostImageDeleteAfterCommit(String imageKey) {
+		if (imageKey == null || imageKey.isBlank()) {
+			return;
+		}
+		String keyToDelete = imageKey;
+		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+			communityPostImageService.completePostImageS3Deletion(keyToDelete);
+			return;
+		}
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCommit() {
+				communityPostImageService.completePostImageS3Deletion(keyToDelete);
+			}
+		});
 	}
 
 	private Map<Long, Long> loadRecommendCounts(List<Long> postIds) {

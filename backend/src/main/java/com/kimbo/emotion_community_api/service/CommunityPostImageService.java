@@ -3,6 +3,8 @@ package com.kimbo.emotion_community_api.service;
 import java.time.Duration;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,8 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 
 @Service
 public class CommunityPostImageService {
+
+	private static final Logger log = LoggerFactory.getLogger(CommunityPostImageService.class);
 
 	private final CommunityPostImageProperties properties;
 	private final CommunityPostImageUploadRepository uploadRepository;
@@ -87,10 +91,11 @@ public class CommunityPostImageService {
 		String extension = CommunityPostImagePolicy.fileExtensionForContentType(upload.getDeclaredContentType());
 		String finalKey = properties.keyPrefix() + "posts/" + postId + "/" + UUID.randomUUID() + "." + extension;
 
-		copyObject(upload.getObjectKey(), finalKey, upload.getDeclaredContentType());
-		deleteObjectQuietly(upload.getObjectKey());
+		String pendingKey = upload.getObjectKey();
+		copyObject(pendingKey, finalKey, upload.getDeclaredContentType());
+		boolean pendingRemoved = deletePendingAfterAttach(pendingKey);
 
-		upload.markAttached(postId, finalKey);
+		upload.markAttached(postId, finalKey, pendingRemoved);
 		return finalKey;
 	}
 
@@ -99,7 +104,7 @@ public class CommunityPostImageService {
 		CommunityPostImageUpload upload = uploadRepository
 				.findByIdAndUser_IdAndAttachedPostIdIsNull(uploadId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		deleteObjectQuietly(upload.getObjectKey());
+		deleteObjectRequired(upload.getObjectKey(), "abandon-upload");
 		uploadRepository.delete(upload);
 	}
 
@@ -107,7 +112,55 @@ public class CommunityPostImageService {
 		if (objectKey == null || objectKey.isBlank()) {
 			return;
 		}
-		deleteObjectQuietly(objectKey);
+		deleteObjectRequired(objectKey, "delete-post-image");
+	}
+
+	@Transactional
+	public void retainPostImageDeleteTarget(long postId, String finalImageKey) {
+		if (finalImageKey == null || finalImageKey.isBlank()) {
+			return;
+		}
+		uploadRepository.findByAttachedPostId(postId).ifPresent(upload -> {
+			upload.markAwaitingPostImageS3Delete(finalImageKey);
+			uploadRepository.save(upload);
+		});
+	}
+
+	public void completePostImageS3Deletion(String objectKey) {
+		if (objectKey == null || objectKey.isBlank()) {
+			return;
+		}
+		try {
+			deleteObjectRequired(objectKey, "delete-post-image");
+			uploadRepository.findByObjectKey(objectKey).ifPresent(uploadRepository::delete);
+		}
+		catch (ResponseStatusException ex) {
+			log.warn("S3 post image delete after commit failed; key={}", objectKey);
+		}
+	}
+
+	/**
+	 * Manual recovery: retries S3 deletion for upload rows left after post DB delete ({@code /posts/} keys, detached).
+	 */
+	@Transactional
+	public int retryOrphanedPostImageDeletions() {
+		String postsMarker = "/posts/";
+		int removed = 0;
+		for (CommunityPostImageUpload upload : uploadRepository.findByAttachedPostIdIsNullAndObjectKeyContaining(postsMarker)) {
+			String key = upload.getObjectKey();
+			if (key == null || !key.contains(postsMarker)) {
+				continue;
+			}
+			try {
+				deleteObjectRequired(key, "retry-orphan-post-image");
+				uploadRepository.delete(upload);
+				removed++;
+			}
+			catch (ResponseStatusException ex) {
+				log.warn("Orphaned post image S3 delete retry failed; key={}", key);
+			}
+		}
+		return removed;
 	}
 
 	public String presignViewUrl(String objectKey) {
@@ -206,14 +259,27 @@ public class CommunityPostImageService {
 		}
 	}
 
-	private void deleteObjectQuietly(String objectKey) {
+	private boolean deletePendingAfterAttach(String pendingKey) {
+		try {
+			s3Client.deleteObject(DeleteObjectRequest.builder()
+					.bucket(properties.bucket())
+					.key(pendingKey)
+					.build());
+			return true;
+		} catch (S3Exception ex) {
+			log.warn("S3 pending object delete failed after attach; key={}", pendingKey);
+			return false;
+		}
+	}
+
+	private void deleteObjectRequired(String objectKey, String context) {
 		try {
 			s3Client.deleteObject(DeleteObjectRequest.builder()
 					.bucket(properties.bucket())
 					.key(objectKey)
 					.build());
-		} catch (S3Exception ignored) {
-			// best effort
+		} catch (S3Exception ex) {
+			throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not delete image from storage");
 		}
 	}
 }
