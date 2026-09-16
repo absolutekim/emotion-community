@@ -1,5 +1,5 @@
 import { fetchCsrf } from './auth.ts'
-import type { CommunityPostImageS3UploadResult } from '../communityImageUploadDiag.ts'
+import type { CommunityPostImageS3UploadResult } from '../communityImageUpload.ts'
 
 export type CommunityPostResponse = {
   id: number
