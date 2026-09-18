@@ -2,10 +2,12 @@ package com.kimbo.emotion_community_api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimbo.emotion_community_api.dao.UserRepository;
@@ -14,6 +16,9 @@ import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+import com.kimbo.emotion_community_api.support.S3PresignTestSupport;
+
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @SpringBootTest
 @Transactional
@@ -33,6 +38,14 @@ class NicknamePublicDisplayTest {
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
+
+	@MockitoBean
+	private S3Presigner s3Presigner;
+
+	@BeforeEach
+	void stubS3() throws Exception {
+		S3PresignTestSupport.stubListPublicPresign(s3Presigner);
+	}
 
 	@Test
 	void signupNicknameAppearsOnPostAndComment() {
