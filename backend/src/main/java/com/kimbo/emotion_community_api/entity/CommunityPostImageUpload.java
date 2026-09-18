@@ -81,8 +81,16 @@ public class CommunityPostImageUpload {
 		return attachedPostId == null;
 	}
 
-	public void markAttached(long postId, String finalObjectKey) {
+	public void markAttached(long postId, String finalObjectKey, boolean replaceObjectKeyWithFinal) {
 		this.attachedPostId = postId;
+		if (replaceObjectKeyWithFinal) {
+			this.objectKey = finalObjectKey;
+		}
+	}
+
+	/** Post row removed but final S3 object may still need deletion (retry uses object_key). */
+	public void markAwaitingPostImageS3Delete(String finalObjectKey) {
+		this.attachedPostId = null;
 		this.objectKey = finalObjectKey;
 	}
 }

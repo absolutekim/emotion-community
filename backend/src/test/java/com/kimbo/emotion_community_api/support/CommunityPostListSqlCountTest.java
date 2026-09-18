@@ -1,21 +1,32 @@
 package com.kimbo.emotion_community_api.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
+import com.kimbo.emotion_community_api.entity.CommunityPost;
+import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.service.CommunityPostService;
 
 import jakarta.persistence.EntityManagerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @SpringBootTest
 @Transactional
 class CommunityPostListSqlCountTest {
+
+	private static final int SEEDED_POST_COUNT = 3;
 
 	@Autowired
 	private CommunityPostService communityPostService;
@@ -29,8 +40,44 @@ class CommunityPostListSqlCountTest {
 	@Autowired
 	private CommunityPostRepository communityPostRepository;
 
+	@Autowired
+	private PasswordEncoder passwordEncoder;
+
+	@MockitoBean
+	private S3Presigner s3Presigner;
+
+	private User author;
+
+	@BeforeEach
+	void stubS3ForList() throws Exception {
+		S3PresignTestSupport.stubListPublicPresign(s3Presigner);
+	}
+
+	@BeforeEach
+	void seedPosts() {
+		String loginId = "list_sql_" + System.nanoTime();
+		author = userRepository.save(new User(loginId, passwordEncoder.encode("password12")));
+		for (int i = 0; i < SEEDED_POST_COUNT; i++) {
+			communityPostRepository.save(new CommunityPost(author, "t" + i, "b" + i));
+		}
+	}
+
 	@Test
-	void measureLegacyListPublicStatementCount() {
+	void listPublicUsesBoundedStatementCountForViewer() {
+		SessionFactory sessionFactory = entityManagerFactory.unwrap(SessionFactory.class);
+		Statistics statistics = sessionFactory.getStatistics();
+		statistics.setStatisticsEnabled(true);
+		statistics.clear();
+
+		var listed = communityPostService.listPublic(author.getId());
+
+		long sqlCount = statistics.getPrepareStatementCount();
+		assertThat(listed).hasSizeGreaterThanOrEqualTo(SEEDED_POST_COUNT);
+		assertThat(sqlCount).isLessThanOrEqualTo(6);
+	}
+
+	@Test
+	void legacyFindAllIsSingleSelect() {
 		SessionFactory sessionFactory = entityManagerFactory.unwrap(SessionFactory.class);
 		Statistics statistics = sessionFactory.getStatistics();
 		statistics.setStatisticsEnabled(true);
@@ -38,22 +85,6 @@ class CommunityPostListSqlCountTest {
 
 		communityPostRepository.findAllByOrderByCreatedAtDescIdDesc();
 
-		long sqlCount = statistics.getPrepareStatementCount();
-		System.out.println("LIST_LEGACY_SQL_COUNT=" + sqlCount);
-	}
-
-	@Test
-	void measureListPublicStatementCount() {
-		SessionFactory sessionFactory = entityManagerFactory.unwrap(SessionFactory.class);
-		Statistics statistics = sessionFactory.getStatistics();
-		statistics.setStatisticsEnabled(true);
-		statistics.clear();
-
-		Long viewerId = userRepository.findByLoginId("community_verify_a").map(u -> u.getId()).orElse(null);
-		var listed = communityPostService.listPublic(viewerId);
-
-		long sqlCount = statistics.getPrepareStatementCount();
-		System.out.println("LIST_PUBLIC_SQL_COUNT=" + sqlCount);
-		System.out.println("LIST_PUBLIC_POST_COUNT=" + listed.size());
+		assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
 	}
 }
