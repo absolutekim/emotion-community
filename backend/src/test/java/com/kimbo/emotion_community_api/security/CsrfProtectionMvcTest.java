@@ -25,7 +25,6 @@ import com.kimbo.emotion_community_api.dto.AnalyzeEmotionResponse;
 import com.kimbo.emotion_community_api.service.EmotionInferenceService;
 
 @SpringBootTest(properties = {
-		"spring.profiles.active=",
 		"spring.session.store-type=none"
 })
 @AutoConfigureMockMvc
