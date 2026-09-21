@@ -40,7 +40,7 @@ jobs:
           TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/emotion_community_test
           TEST_DB_USERNAME: emotion_test
           TEST_DB_PASSWORD: emotion_test
-        run: ./mvnw test -B -DforkCount=1
+        run: chmod +x mvnw && ./mvnw test -B -DforkCount=1
 
   frontend:
     name: Frontend (npm)
