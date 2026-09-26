@@ -40,7 +40,7 @@ class NicknamePublicDisplayTest {
 				new SignupRequest("nick_new_" + System.nanoTime(), "password12", " 가입 닉네임 "));
 		assertThat(signedUp.nickname()).isEqualTo("가입 닉네임");
 
-		var post = postService.create(signedUp.id(), new CreateCommunityPostRequest("t", "b"));
+		var post = postService.create(signedUp.id(), new CreateCommunityPostRequest("t", "b", null));
 		assertThat(post.authorDisplayName()).isEqualTo("가입 닉네임");
 		assertThat(post.authorUserId()).isEqualTo(signedUp.id());
 
@@ -51,7 +51,7 @@ class NicknamePublicDisplayTest {
 	@Test
 	void unsetNicknameShowsMemberAndLaterNicknameReflectsOnExistingPost() {
 		User legacy = userRepository.save(new User("legacy_" + System.nanoTime(), passwordEncoder.encode("password12")));
-		var post = postService.create(legacy.getId(), new CreateCommunityPostRequest("old", "body"));
+		var post = postService.create(legacy.getId(), new CreateCommunityPostRequest("old", "body", null));
 		assertThat(post.authorDisplayName()).isEqualTo(NicknamePolicy.PUBLIC_FALLBACK);
 
 		legacy.setNickname("나중닉네임");

@@ -10,5 +10,6 @@ public record CommunityPostResponse(
 		String authorDisplayName,
 		Instant createdAt,
 		long recommendCount,
-		boolean recommendedByMe) {
+		boolean recommendedByMe,
+		String imageViewUrl) {
 }

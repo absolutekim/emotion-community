@@ -483,6 +483,32 @@ input.field {
   padding: 1.25rem 0;
 }
 
+.post-image {
+  display: block;
+  max-width: 100%;
+  max-height: 28rem;
+  width: auto;
+  height: auto;
+  margin: 0.75rem 0 0;
+  border-radius: var(--ec-radius);
+  border: 1px solid var(--ec-border);
+  object-fit: contain;
+}
+
+.post-image--preview {
+  max-height: 12rem;
+}
+
+.composer-image-preview {
+  margin-top: 0.5rem;
+}
+
+.field--file {
+  padding: 0.35rem 0;
+  border: none;
+  background: transparent;
+}
+
 .post-recommend {
   display: flex;
   flex-wrap: wrap;

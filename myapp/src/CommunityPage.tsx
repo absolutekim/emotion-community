@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { parseCommunityFocusSearchParams } from './communityFocus.ts'
-import { createCommunityPost, fetchCommunityPosts, type CommunityPostResponse } from './api/community.ts'
+import {
+  abandonCommunityPostImageUpload,
+  COMMUNITY_POST_IMAGE_MAX_BYTES,
+  createCommunityPost,
+  fetchCommunityPosts,
+  requestCommunityPostImageUpload,
+  uploadCommunityPostImageToS3,
+  type CommunityPostResponse,
+} from './api/community.ts'
+import {
+  communityImageUploadUserMessage,
+  recordCommunityImageUploadDiag,
+} from './communityImageUploadDiag.ts'
 import CommunityPostListSection from './CommunityPostListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
 
@@ -28,6 +40,10 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   const [body, setBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+  const [pendingUploadId, setPendingUploadId] = useState<number | null>(null)
+  const [imageUploading, setImageUploading] = useState(false)
 
   const listRevisionRef = useRef(0)
   const listOwnerRef = useRef<number | null>(null)
@@ -56,13 +72,96 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     void loadPosts()
   }, [loadPosts])
 
+  const clearPendingImage = useCallback(() => {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl)
+    }
+    setImageFile(null)
+    setImagePreviewUrl(null)
+    setPendingUploadId(null)
+    setImageUploading(false)
+  }, [imagePreviewUrl])
+
+  const abandonPendingUpload = useCallback(
+    (uploadId: number | null) => {
+      if (uploadId !== null) {
+        void abandonCommunityPostImageUpload(uploadId)
+      }
+    },
+    [],
+  )
+
   useEffect(() => {
     listOwnerRef.current = authUser?.id ?? null
     setTitle('')
     setBody('')
     setFormError(null)
     setSubmitting(false)
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
   }, [authUser?.id])
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl)
+      }
+    }
+  }, [imagePreviewUrl])
+
+  async function handleImageChange(file: File | null) {
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
+    if (!file) return
+
+    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+      setFormError('JPEG 또는 PNG 이미지만 올릴 수 있습니다.')
+      return
+    }
+    if (file.size > COMMUNITY_POST_IMAGE_MAX_BYTES) {
+      setFormError('이미지는 최대 5MB까지 가능합니다.')
+      return
+    }
+
+    setFormError(null)
+    setImageFile(file)
+    setImagePreviewUrl(URL.createObjectURL(file))
+    setImageUploading(true)
+
+    const req = await requestCommunityPostImageUpload(file.type, file.size)
+    if (!req.ok) {
+      setImageUploading(false)
+      setFormError(req.message ?? '이미지 업로드 준비에 실패했습니다.')
+      clearPendingImage()
+      return
+    }
+
+    const uploaded = await uploadCommunityPostImageToS3(req.uploadUrl, file)
+    setImageUploading(false)
+    if (!uploaded.ok) {
+      void abandonCommunityPostImageUpload(req.uploadId)
+      recordCommunityImageUploadDiag({
+        at: new Date().toISOString(),
+        uploadRequestOk: true,
+        uploadId: req.uploadId,
+        s3Put: uploaded,
+        hint:
+          uploaded.phase === 'put_network'
+            ? 'Browser blocked cross-origin PUT (typical: S3 OPTIONS preflight 403).'
+            : undefined,
+      })
+      setFormError(communityImageUploadUserMessage(uploaded))
+      clearPendingImage()
+      return
+    }
+    setPendingUploadId(req.uploadId)
+  }
+
+  function handleClearImage() {
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
+    setFormError(null)
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -74,15 +173,23 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
       setFormError('제목과 본문을 입력해 주세요.')
       return
     }
+    if (imageFile && (imageUploading || pendingUploadId === null)) {
+      setFormError('이미지 업로드가 끝날 때까지 기다려 주세요.')
+      return
+    }
 
     setSubmitting(true)
     setFormError(null)
 
-    const result = await createCommunityPost(trimmedTitle, trimmedBody)
+    const result = await createCommunityPost(trimmedTitle, trimmedBody, pendingUploadId)
     setSubmitting(false)
 
     if (!result.ok) {
+      abandonPendingUpload(pendingUploadId)
       setFormError(result.message ?? '게시글 작성에 실패했습니다.')
+      if (pendingUploadId !== null) {
+        clearPendingImage()
+      }
       return
     }
 
@@ -94,6 +201,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     })
     setTitle('')
     setBody('')
+    clearPendingImage()
   }
 
   return (
@@ -163,13 +271,48 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
             rows={6}
             disabled={submitting}
           />
+          <label className="field-label" htmlFor="community-image">
+            사진 (선택, JPEG·PNG, 최대 5MB)
+          </label>
+          <input
+            id="community-image"
+            className="field field--file"
+            type="file"
+            accept="image/jpeg,image/png"
+            disabled={submitting || imageUploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null
+              void handleImageChange(file)
+              e.target.value = ''
+            }}
+          />
+          {imagePreviewUrl && (
+            <div className="composer-image-preview">
+              <img src={imagePreviewUrl} alt="첨부 미리보기" className="post-image post-image--preview" />
+              <div className="btn-row btn-row--start">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn--compact"
+                  onClick={handleClearImage}
+                  disabled={submitting || imageUploading}
+                >
+                  사진 제거
+                </button>
+                {imageUploading && <span className="status-muted">이미지 업로드 중…</span>}
+              </div>
+            </div>
+          )}
           {formError && (
             <p className="alert alert--error" role="alert">
               {formError}
             </p>
           )}
           <div className="btn-row">
-            <button type="submit" className="btn btn-primary" disabled={submitting || !title.trim() || !body.trim()}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={submitting || imageUploading || !title.trim() || !body.trim()}
+            >
               {submitting ? '올리는 중…' : '공개 글 올리기'}
             </button>
           </div>

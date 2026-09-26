@@ -1,4 +1,5 @@
 import { fetchCsrf } from './auth.ts'
+import type { CommunityPostImageS3UploadResult } from '../communityImageUploadDiag.ts'
 
 export type CommunityPostResponse = {
   id: number
@@ -9,9 +10,90 @@ export type CommunityPostResponse = {
   createdAt: string
   recommendCount: number
   recommendedByMe: boolean
+  imageViewUrl: string | null
+}
+
+export const COMMUNITY_POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+
+export type CommunityPostImageUploadResult =
+  | { ok: true; uploadId: number; uploadUrl: string }
+  | { ok: false; status: number; message: string | null }
+
+export async function requestCommunityPostImageUpload(
+  contentType: string,
+  contentLength: number,
+): Promise<CommunityPostImageUploadResult> {
+  try {
+    const csrf = await fetchCsrf()
+    const response = await fetch('/api/community/posts/images/upload-requests', {
+      method: 'POST',
+      credentials,
+      headers: {
+        'Content-Type': 'application/json',
+        [csrf.headerName]: csrf.token,
+      },
+      body: JSON.stringify({ contentType, contentLength }),
+    })
+    if (response.status === 401) {
+      return { ok: false, status: 401, message: null }
+    }
+    if (response.status === 201) {
+      const data = (await response.json()) as { uploadId: number; uploadUrl: string }
+      return { ok: true, uploadId: data.uploadId, uploadUrl: data.uploadUrl }
+    }
+    const message = await readErrorMessage(response)
+    return { ok: false, status: response.status, message }
+  } catch {
+    return { ok: false, status: 0, message: '서버에 연결할 수 없습니다.' }
+  }
+}
+
+export async function uploadCommunityPostImageToS3(
+  uploadUrl: string,
+  file: File,
+): Promise<CommunityPostImageS3UploadResult> {
+  try {
+    const response = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type },
+      body: file,
+    })
+    if (response.ok) {
+      return { ok: true }
+    }
+    return { ok: false, phase: 'put_http', httpStatus: response.status }
+  } catch {
+    return { ok: false, phase: 'put_network' }
+  }
+}
+
+export async function abandonCommunityPostImageUpload(uploadId: number): Promise<void> {
+  try {
+    const csrf = await fetchCsrf()
+    await fetch(`/api/community/posts/images/${uploadId}`, {
+      method: 'DELETE',
+      credentials,
+      headers: { [csrf.headerName]: csrf.token },
+    })
+  } catch {
+    // best effort
+  }
 }
 
 const credentials = 'include' as const
+
+async function readErrorMessage(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json()
+    if (typeof body === 'object' && body !== null && 'message' in body) {
+      const value = (body as { message: unknown }).message
+      return typeof value === 'string' ? value : null
+    }
+  } catch {
+    // ignore
+  }
+  return null
+}
 
 export type MyCommunityPostItem = {
   id: number
@@ -135,9 +217,14 @@ export type CreateCommunityPostResult =
 export async function createCommunityPost(
   title: string,
   body: string,
+  imageUploadId?: number | null,
 ): Promise<CreateCommunityPostResult> {
   try {
     const csrf = await fetchCsrf()
+    const payload: { title: string; body: string; imageUploadId?: number } = { title, body }
+    if (imageUploadId != null) {
+      payload.imageUploadId = imageUploadId
+    }
     const response = await fetch('/api/community/posts', {
       method: 'POST',
       credentials,
@@ -145,7 +232,7 @@ export async function createCommunityPost(
         'Content-Type': 'application/json',
         [csrf.headerName]: csrf.token,
       },
-      body: JSON.stringify({ title, body }),
+      body: JSON.stringify(payload),
     })
     if (response.status === 201) {
       return { ok: true, data: (await response.json()) as CommunityPostResponse }
@@ -182,19 +269,6 @@ type MutationSuccess<T> = {
 
 export type UpdateCommunityPostResult = MutationSuccess<CommunityPostResponse> | MutationFailure
 export type DeleteCommunityPostResult = { ok: true } | MutationFailure
-
-async function readErrorMessage(response: Response): Promise<string | null> {
-  try {
-    const body: unknown = await response.json()
-    if (typeof body === 'object' && body !== null && 'message' in body) {
-      const value = (body as { message: unknown }).message
-      return typeof value === 'string' ? value : null
-    }
-  } catch {
-    // ignore
-  }
-  return null
-}
 
 export async function updateCommunityPost(
   id: number,
