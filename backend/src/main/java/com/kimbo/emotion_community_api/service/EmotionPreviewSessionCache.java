@@ -1,5 +1,6 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -22,7 +23,8 @@ public class EmotionPreviewSessionCache {
 		this.ttl = properties.ttl();
 	}
 
-	public record Entry(long userId, String contentHash, String emotion, Instant expiresAt) {
+	public record Entry(long userId, String contentHash, String emotion, Instant expiresAt) implements Serializable {
+		private static final long serialVersionUID = 1L;
 	}
 
 	public void storeSuccessfulPreview(HttpSession session, long userId, String trimmedContent, String emotion) {
