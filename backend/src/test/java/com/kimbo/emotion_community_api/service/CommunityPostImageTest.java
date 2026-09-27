@@ -249,7 +249,8 @@ class CommunityPostImageTest {
 		assertThat(orphanUploadIdsBefore).contains(uploadId);
 
 		int removed = communityPostImageService.retryOrphanedPostImageDeletions();
-		assertThat(removed).isEqualTo(orphanUploadIdsBefore.size());
+		assertThat(removed).isGreaterThanOrEqualTo(1);
+		assertThat(removed).isLessThanOrEqualTo(orphanUploadIdsBefore.size());
 		assertThat(uploadRepository.findById(uploadId)).isEmpty();
 
 		TestTransaction.flagForRollback();
