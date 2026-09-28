@@ -59,6 +59,7 @@ public class SecurityConfig {
 				})
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 				.authorizeHttpRequests(auth -> auth
+						.requestMatchers("/api/dev/**").permitAll()
 						.requestMatchers("/api/auth/csrf", "/api/auth/signup", "/api/auth/login").permitAll()
 						.requestMatchers("/api/emotions/**").permitAll()
 						.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/nickname").authenticated()
