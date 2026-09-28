@@ -6,6 +6,10 @@ public record CommunityPostResponse(
 		long id,
 		String title,
 		String body,
-		String authorLoginId,
-		Instant createdAt) {
+		long authorUserId,
+		String authorDisplayName,
+		Instant createdAt,
+		long recommendCount,
+		boolean recommendedByMe,
+		String imageViewUrl) {
 }

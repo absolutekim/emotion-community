@@ -28,7 +28,11 @@ public class EmotionExceptionHandler {
 	}
 
 	@ExceptionHandler(ResponseStatusException.class)
-	public ResponseEntity<Void> handleResponseStatus(ResponseStatusException ex) {
+	public ResponseEntity<?> handleResponseStatus(ResponseStatusException ex) {
+		String reason = ex.getReason();
+		if (reason != null && !reason.isBlank()) {
+			return ResponseEntity.status(ex.getStatusCode()).body(new MapBody(reason));
+		}
 		return ResponseEntity.status(ex.getStatusCode()).build();
 	}
 
