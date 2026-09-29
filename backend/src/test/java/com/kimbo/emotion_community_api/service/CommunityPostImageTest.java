@@ -4,9 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
+
+import org.mockito.stubbing.Answer;
 
 import java.io.ByteArrayInputStream;
 import java.net.URI;
@@ -17,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,6 +46,7 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
@@ -53,7 +66,7 @@ class CommunityPostImageTest {
 	@Autowired
 	private CommunityPostImageUploadRepository uploadRepository;
 
-	@Autowired
+	@MockitoSpyBean
 	private CommunityPostRepository postRepository;
 
 	@Autowired
@@ -73,8 +86,10 @@ class CommunityPostImageTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		userA = userRepository.save(new User("image_user_a", passwordEncoder.encode("password12")));
-		userB = userRepository.save(new User("image_user_b", passwordEncoder.encode("password12")));
+		reset(postRepository);
+		String suffix = Long.toString(System.nanoTime());
+		userA = userRepository.save(new User("image_user_a_" + suffix, passwordEncoder.encode("password12")));
+		userB = userRepository.save(new User("image_user_b_" + suffix, passwordEncoder.encode("password12")));
 
 		PresignedPutObjectRequest putPresigned = mock(PresignedPutObjectRequest.class);
 		when(putPresigned.url()).thenReturn(URI.create("https://example.com/upload").toURL());
@@ -82,6 +97,7 @@ class CommunityPostImageTest {
 		PresignedGetObjectRequest getPresigned = mock(PresignedGetObjectRequest.class);
 		when(getPresigned.url()).thenReturn(URI.create("https://example.com/view").toURL());
 		when(s3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenReturn(getPresigned);
+		clearInvocations(s3Client);
 	}
 
 	@Test
@@ -120,8 +136,146 @@ class CommunityPostImageTest {
 		long postId = created.id();
 
 		communityPostService.delete(userA.getId(), postId);
-		verify(s3Client, atLeastOnce()).deleteObject(any(DeleteObjectRequest.class));
 		assertThat(postRepository.findById(postId)).isEmpty();
+	}
+
+	@Test
+	void attachFailsWhenCopyFailsAndKeepsPendingUpload() {
+		long uploadId = createMockedUpload(userA.getId(), "image/jpeg", 256);
+		mockSuccessfulHeadAndJpeg(uploadId);
+		when(s3Client.copyObject(any(CopyObjectRequest.class)))
+				.thenThrow(S3Exception.builder().message("copy-fail").build());
+
+		assertThatThrownBy(() -> communityPostService.create(
+				userA.getId(),
+				new CreateCommunityPostRequest("photo", "caption", uploadId)))
+				.isInstanceOf(ResponseStatusException.class)
+				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
+				.isEqualTo(502);
+
+		assertThat(uploadRepository.findById(uploadId)).isPresent();
+		assertThat(uploadRepository.findById(uploadId).orElseThrow().getAttachedPostId()).isNull();
+	}
+
+	@Test
+	void abandonWhenS3DeleteFailsKeepsUploadRecord() {
+		long uploadId = createMockedUpload(userA.getId(), "image/png", 100);
+		when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
+				.thenThrow(S3Exception.builder().message("delete-fail").build());
+
+		assertThatThrownBy(() -> communityPostImageService.abandonUpload(userA.getId(), uploadId))
+				.isInstanceOf(ResponseStatusException.class)
+				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
+				.isEqualTo(502);
+
+		assertThat(uploadRepository.findById(uploadId)).isPresent();
+	}
+
+	@Test
+	void deletePostRemovesDbRowBeforeS3AndAvoidsDanglingImageKeyOnRollback() {
+		long uploadId = createMockedUpload(userA.getId(), "image/jpeg", 256);
+		mockSuccessfulHeadAndJpeg(uploadId);
+		when(s3Client.copyObject(any(CopyObjectRequest.class)))
+				.thenReturn(software.amazon.awssdk.services.s3.model.CopyObjectResponse.builder().build());
+		when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
+				.thenReturn(software.amazon.awssdk.services.s3.model.DeleteObjectResponse.builder().build());
+
+		var created = communityPostService.create(
+				userA.getId(),
+				new CreateCommunityPostRequest("photo", "caption", uploadId));
+		long postId = created.id();
+		assertThat(postRepository.findById(postId).orElseThrow().getImageObjectKey()).isNotBlank();
+
+		communityPostService.delete(userA.getId(), postId);
+
+		assertThat(postRepository.findById(postId)).isEmpty();
+	}
+
+	@Test
+	void deletePostDoesNotInvokeS3WhenDbDeleteFails() {
+		var created = communityPostService.create(
+				userA.getId(),
+				new CreateCommunityPostRequest("no image", "body", null));
+		long postId = created.id();
+		clearInvocations(s3Client);
+
+		doThrow(new RuntimeException("db-delete-fail")).when(postRepository).delete(any());
+
+		assertThatThrownBy(() -> communityPostService.delete(userA.getId(), postId))
+				.isInstanceOf(RuntimeException.class);
+
+		verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+		assertThat(postRepository.findById(postId)).isPresent();
+	}
+
+	@Test
+	void postImageS3DeleteFailureRetainsUploadKeyAndRetryRemovesIt() {
+		long uploadId = createMockedUpload(userA.getId(), "image/jpeg", 256);
+		mockSuccessfulHeadAndJpeg(uploadId);
+		when(s3Client.copyObject(any(CopyObjectRequest.class)))
+				.thenReturn(software.amazon.awssdk.services.s3.model.CopyObjectResponse.builder().build());
+		AtomicBoolean failPostImageDeleteOnce = new AtomicBoolean(true);
+		Answer<?> deleteAnswer = invocation -> {
+			DeleteObjectRequest request = invocation.getArgument(0);
+			if (request.key().contains("/posts/") && failPostImageDeleteOnce.getAndSet(false)) {
+				throw S3Exception.builder().message("final-delete-fail").build();
+			}
+			return software.amazon.awssdk.services.s3.model.DeleteObjectResponse.builder().build();
+		};
+		when(s3Client.deleteObject(any(DeleteObjectRequest.class))).thenAnswer(deleteAnswer);
+
+		var created = communityPostService.create(
+				userA.getId(),
+				new CreateCommunityPostRequest("photo", "caption", uploadId));
+		long postId = created.id();
+		String finalKey = postRepository.findById(postId).orElseThrow().getImageObjectKey();
+
+		communityPostService.delete(userA.getId(), postId);
+
+		TestTransaction.flagForCommit();
+		TestTransaction.end();
+
+		assertThat(postRepository.findById(postId)).isEmpty();
+		CommunityPostImageUpload retained = uploadRepository.findById(uploadId).orElseThrow();
+		assertThat(retained.getObjectKey()).isEqualTo(finalKey);
+		assertThat(retained.getAttachedPostId()).isNull();
+
+		TestTransaction.start();
+		List<Long> orphanUploadIdsBefore = uploadRepository
+				.findByAttachedPostIdIsNullAndObjectKeyContaining("/posts/")
+				.stream()
+				.map(CommunityPostImageUpload::getId)
+				.collect(Collectors.toList());
+		assertThat(orphanUploadIdsBefore).contains(uploadId);
+
+		int removed = communityPostImageService.retryOrphanedPostImageDeletions();
+		assertThat(removed).isEqualTo(orphanUploadIdsBefore.size());
+		assertThat(uploadRepository.findById(uploadId)).isEmpty();
+
+		TestTransaction.flagForRollback();
+		TestTransaction.end();
+
+		verify(s3Client, atLeastOnce()).deleteObject(any(DeleteObjectRequest.class));
+		assertThat(uploadRepository.findById(uploadId)).isPresent();
+	}
+
+	@Test
+	void attachWhenPendingDeleteFailsKeepsPendingObjectKeyForCleanup() {
+		long uploadId = createMockedUpload(userA.getId(), "image/jpeg", 256);
+		mockSuccessfulHeadAndJpeg(uploadId);
+		when(s3Client.copyObject(any(CopyObjectRequest.class)))
+				.thenReturn(software.amazon.awssdk.services.s3.model.CopyObjectResponse.builder().build());
+		when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
+				.thenThrow(S3Exception.builder().message("pending-delete-fail").build());
+
+		var created = communityPostService.create(
+				userA.getId(),
+				new CreateCommunityPostRequest("photo", "caption", uploadId));
+
+		CommunityPostImageUpload upload = uploadRepository.findById(uploadId).orElseThrow();
+		assertThat(upload.getAttachedPostId()).isEqualTo(created.id());
+		assertThat(upload.getObjectKey()).contains("/pending/");
+		assertThat(created.imageViewUrl()).isNotNull();
 	}
 
 	@Test

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kimbo.emotion_community_api.service.CommunityPostImageService;
 import com.kimbo.emotion_community_api.support.EmotionInferenceOutboundCounter;
 
 @RestController
@@ -14,9 +15,13 @@ import com.kimbo.emotion_community_api.support.EmotionInferenceOutboundCounter;
 public class DevDiagnosticsController {
 
 	private final EmotionInferenceOutboundCounter outboundCounter;
+	private final CommunityPostImageService communityPostImageService;
 
-	public DevDiagnosticsController(EmotionInferenceOutboundCounter outboundCounter) {
+	public DevDiagnosticsController(
+			EmotionInferenceOutboundCounter outboundCounter,
+			CommunityPostImageService communityPostImageService) {
 		this.outboundCounter = outboundCounter;
+		this.communityPostImageService = communityPostImageService;
 	}
 
 	@GetMapping("/emotion-inference-call-count")
@@ -27,5 +32,10 @@ public class DevDiagnosticsController {
 	@PostMapping("/emotion-inference-call-count/reset")
 	public void resetEmotionInferenceCallCount() {
 		outboundCounter.reset();
+	}
+
+	@PostMapping("/retry-orphaned-post-image-deletes")
+	public int retryOrphanedPostImageDeletes() {
+		return communityPostImageService.retryOrphanedPostImageDeletions();
 	}
 }

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,6 +21,9 @@ import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+import com.kimbo.emotion_community_api.support.S3PresignTestSupport;
+
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @SpringBootTest
 @Transactional
@@ -37,13 +41,17 @@ class CommunityPostOwnershipTest {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@MockitoBean
+	private S3Presigner s3Presigner;
+
 	private User userA;
 	private User userB;
 	private long postIdA;
 	private Instant createdAtA;
 
 	@BeforeEach
-	void setUp() {
+	void setUp() throws Exception {
+		S3PresignTestSupport.stubListPublicPresign(s3Presigner);
 		userA = userRepository.save(new User("post_owner_a", passwordEncoder.encode("password12")));
 		userB = userRepository.save(new User("post_owner_b", passwordEncoder.encode("password12")));
 		CommunityPost post = communityPostRepository.save(new CommunityPost(userA, "original title", "original body"));
