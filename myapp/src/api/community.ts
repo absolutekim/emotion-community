@@ -202,12 +202,47 @@ export async function fetchMyCommunityComments(): Promise<MyCommunityListResult<
   }
 }
 
-export async function fetchCommunityPosts(): Promise<CommunityPostResponse[]> {
-  const response = await fetch('/api/community/posts', { credentials })
-  if (!response.ok) {
-    throw new Error('community-list-failed')
+export type CommunityPostPageCursor = {
+  cursorCreatedAt: string
+  cursorId: number
+}
+
+export type CommunityPostListPage = {
+  items: CommunityPostResponse[]
+  hasMore: boolean
+}
+
+export type CommunityPostPageOptions = {
+  cursor?: CommunityPostPageCursor | null
+  aroundPostId?: number
+  limit?: number
+}
+
+export type CommunityPostPageResult =
+  | { ok: true; data: CommunityPostListPage }
+  | { ok: false; status: number }
+
+export async function fetchCommunityPostsPage(
+  options?: CommunityPostPageOptions,
+): Promise<CommunityPostPageResult> {
+  try {
+    const params = new URLSearchParams()
+    const limit = options?.limit ?? 20
+    params.set('limit', String(limit))
+    if (options?.aroundPostId != null) {
+      params.set('aroundPostId', String(options.aroundPostId))
+    } else if (options?.cursor) {
+      params.set('cursorCreatedAt', options.cursor.cursorCreatedAt)
+      params.set('cursorId', String(options.cursor.cursorId))
+    }
+    const response = await fetch(`/api/community/posts?${params.toString()}`, { credentials })
+    if (!response.ok) {
+      return { ok: false, status: response.status }
+    }
+    return { ok: true, data: (await response.json()) as CommunityPostListPage }
+  } catch {
+    return { ok: false, status: 0 }
   }
-  return (await response.json()) as CommunityPostResponse[]
 }
 
 export type CreateCommunityPostResult =

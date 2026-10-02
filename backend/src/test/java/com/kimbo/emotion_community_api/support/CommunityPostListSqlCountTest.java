@@ -69,10 +69,10 @@ class CommunityPostListSqlCountTest {
 		statistics.setStatisticsEnabled(true);
 		statistics.clear();
 
-		var listed = communityPostService.listPublic(author.getId());
+		var listed = communityPostService.listPublicPage(author.getId(), 20, null, null);
 
 		long sqlCount = statistics.getPrepareStatementCount();
-		assertThat(listed).hasSizeGreaterThanOrEqualTo(SEEDED_POST_COUNT);
+		assertThat(listed.items()).hasSizeGreaterThanOrEqualTo(Math.min(SEEDED_POST_COUNT, 20));
 		assertThat(sqlCount).isLessThanOrEqualTo(6);
 	}
 
