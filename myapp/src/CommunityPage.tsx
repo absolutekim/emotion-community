@@ -5,7 +5,7 @@ import {
   abandonCommunityPostImageUpload,
   COMMUNITY_POST_IMAGE_MAX_BYTES,
   createCommunityPost,
-  fetchCommunityPosts,
+  fetchCommunityPostsPage,
   requestCommunityPostImageUpload,
   uploadCommunityPostImageToS3,
   type CommunityPostResponse,
@@ -31,6 +31,8 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
 
   const [posts, setPosts] = useState<CommunityPostResponse[]>([])
   const [listLoading, setListLoading] = useState(true)
+  const [listHasMore, setListHasMore] = useState(false)
+  const [listLoadMoreLoading, setListLoadMoreLoading] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
@@ -44,30 +46,61 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
 
   const listRevisionRef = useRef(0)
   const listOwnerRef = useRef<number | null>(null)
+  const pendingFocusPostIdRef = useRef<number | null>(null)
 
-  const loadPosts = useCallback(async () => {
+  const loadFirstPage = useCallback(async (aroundPostId?: number) => {
     const revision = listRevisionRef.current
     setListLoading(true)
     setListError(null)
-    try {
-      const data = await fetchCommunityPosts()
-      if (revision === listRevisionRef.current) {
-        setPosts(data)
-      }
-    } catch {
-      if (revision === listRevisionRef.current) {
-        setListError('공개 글 목록을 불러올 수 없습니다.')
-      }
-    } finally {
-      if (revision === listRevisionRef.current) {
-        setListLoading(false)
-      }
+    setPosts([])
+    setListHasMore(false)
+
+    const result = await fetchCommunityPostsPage(
+      aroundPostId != null ? { aroundPostId } : undefined,
+    )
+    if (revision !== listRevisionRef.current) {
+      return
     }
+    setListLoading(false)
+
+    if (!result.ok) {
+      setListError('공개 글 목록을 불러올 수 없습니다.')
+      return
+    }
+    setPosts(result.data.items)
+    setListHasMore(result.data.hasMore)
   }, [])
 
   useEffect(() => {
-    void loadPosts()
-  }, [loadPosts])
+    const focusPostId = focusTarget?.postId ?? null
+    pendingFocusPostIdRef.current = focusPostId
+    void loadFirstPage(focusPostId ?? undefined)
+  }, [focusTarget?.postId, loadFirstPage])
+
+  const loadMorePosts = useCallback(async () => {
+    if (!listHasMore || listLoadMoreLoading || posts.length === 0) {
+      return
+    }
+    const revision = listRevisionRef.current
+    const last = posts[posts.length - 1]
+    setListLoadMoreLoading(true)
+    const result = await fetchCommunityPostsPage({
+      cursor: { cursorCreatedAt: last.createdAt, cursorId: last.id },
+    })
+    setListLoadMoreLoading(false)
+    if (revision !== listRevisionRef.current) {
+      return
+    }
+    if (!result.ok) {
+      return
+    }
+    setPosts((prev) => {
+      const existing = new Set(prev.map((item) => item.id))
+      const appended = result.data.items.filter((item) => !existing.has(item.id))
+      return [...prev, ...appended]
+    })
+    setListHasMore(result.data.hasMore)
+  }, [listHasMore, listLoadMoreLoading, posts])
 
   const clearPendingImage = useCallback(() => {
     if (imagePreviewUrl) {
@@ -180,12 +213,14 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
       return
     }
 
-    setPosts((prev) => {
-      if (prev.some((post) => post.id === result.data.id)) {
-        return prev
-      }
-      return [result.data, ...prev]
-    })
+    if (pendingFocusPostIdRef.current === null) {
+      setPosts((prev) => {
+        if (prev.some((post) => post.id === result.data.id)) {
+          return prev
+        }
+        return [result.data, ...prev]
+      })
+    }
     setTitle('')
     setBody('')
     clearPendingImage()
@@ -209,6 +244,9 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
         {!listLoading && !listError && posts.length > 0 && (
           <CommunityPostListSection
             posts={posts}
+            listHasMore={listHasMore}
+            listLoadMoreLoading={listLoadMoreLoading}
+            onLoadMore={() => void loadMorePosts()}
             authUser={authUser}
             listOwnerRef={listOwnerRef}
             focusTarget={focusTarget}

@@ -1,7 +1,8 @@
 package com.kimbo.emotion_community_api.controller;
 
-import java.util.List;
+import java.time.Instant;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -14,8 +15,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kimbo.emotion_community_api.dto.CommunityPostListPageResponse;
 import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
@@ -42,8 +45,20 @@ public class CommunityPostController {
 	}
 
 	@GetMapping
-	public List<CommunityPostResponse> list() {
-		return communityPostService.listPublic(optionalCurrentUserId().orElse(null));
+	public CommunityPostListPageResponse list(
+			@RequestParam(defaultValue = "20") int limit,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant cursorCreatedAt,
+			@RequestParam(required = false) Long cursorId,
+			@RequestParam(required = false) Long aroundPostId) {
+		if (aroundPostId != null) {
+			if (cursorCreatedAt != null || cursorId != null) {
+				throw new org.springframework.web.server.ResponseStatusException(
+						HttpStatus.BAD_REQUEST, "aroundPostId cannot be combined with cursor");
+			}
+			return communityPostService.listPublicAround(optionalCurrentUserId().orElse(null), aroundPostId, limit);
+		}
+		return communityPostService.listPublicPage(
+				optionalCurrentUserId().orElse(null), limit, cursorCreatedAt, cursorId);
 	}
 
 	@PostMapping

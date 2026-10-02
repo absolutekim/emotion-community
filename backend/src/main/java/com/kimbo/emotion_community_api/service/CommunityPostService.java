@@ -1,10 +1,13 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +18,15 @@ import org.springframework.web.server.ResponseStatusException;
 import com.kimbo.emotion_community_api.dao.CommunityPostRecommendRepository;
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
+import com.kimbo.emotion_community_api.dto.CommunityPostListPageResponse;
 import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+
+import jakarta.persistence.EntityManager;
 
 @Service
 public class CommunityPostService {
@@ -29,16 +35,19 @@ public class CommunityPostService {
 	private final CommunityPostRecommendRepository communityPostRecommendRepository;
 	private final UserRepository userRepository;
 	private final CommunityPostImageService communityPostImageService;
+	private final EntityManager entityManager;
 
 	public CommunityPostService(
 			CommunityPostRepository communityPostRepository,
 			CommunityPostRecommendRepository communityPostRecommendRepository,
 			UserRepository userRepository,
-			CommunityPostImageService communityPostImageService) {
+			CommunityPostImageService communityPostImageService,
+			EntityManager entityManager) {
 		this.communityPostRepository = communityPostRepository;
 		this.communityPostRecommendRepository = communityPostRecommendRepository;
 		this.userRepository = userRepository;
 		this.communityPostImageService = communityPostImageService;
+		this.entityManager = entityManager;
 	}
 
 	@Transactional
@@ -65,23 +74,81 @@ public class CommunityPostService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<CommunityPostResponse> listPublic(Long viewerUserId) {
-		List<CommunityPost> posts = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc();
-		if (posts.isEmpty()) {
-			return List.of();
+	public CommunityPostListPageResponse listPublicPage(
+			Long viewerUserId,
+			int limit,
+			Instant cursorCreatedAt,
+			Long cursorId) {
+		if (limit < 1 || limit > 50) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
 		}
-		List<Long> postIds = posts.stream().map(CommunityPost::getId).toList();
+		if ((cursorCreatedAt == null) != (cursorId == null)) {
+			throw new ResponseStatusException(
+					HttpStatus.BAD_REQUEST, "Cursor createdAt and id must be provided together");
+		}
+
+		List<CommunityPost> fetched;
+		if (cursorCreatedAt == null) {
+			fetched = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc(
+					PageRequest.of(0, limit + 1));
+		} else {
+			Instant cursorCreatedAtDb = resolveCursorCreatedAt(cursorCreatedAt, cursorId);
+			fetched = communityPostRepository.findPageWithAuthorBeforeCursor(
+					cursorCreatedAtDb,
+					cursorId,
+					PageRequest.of(0, limit + 1));
+		}
+		return toPageResponse(viewerUserId, fetched, limit);
+	}
+
+	@Transactional(readOnly = true)
+	public CommunityPostListPageResponse listPublicAround(Long viewerUserId, long postId, int limit) {
+		if (limit < 1 || limit > 50) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
+		}
+		CommunityPost anchor = communityPostRepository.findByIdWithAuthor(postId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		entityManager.refresh(anchor);
+		Instant anchorCreatedAt = cursorForDatabase(anchor.getCreatedAt());
+		List<CommunityPost> fetched = communityPostRepository.findPageWithAuthorFromAnchorInclusive(
+				anchorCreatedAt,
+				anchor.getId(),
+				PageRequest.of(0, limit + 1));
+		return toPageResponse(viewerUserId, fetched, limit);
+	}
+
+	private CommunityPostListPageResponse toPageResponse(Long viewerUserId, List<CommunityPost> fetched, int limit) {
+		boolean hasMore = fetched.size() > limit;
+		List<CommunityPost> page = hasMore ? fetched.subList(0, limit) : fetched;
+		if (page.isEmpty()) {
+			return new CommunityPostListPageResponse(List.of(), false);
+		}
+		List<Long> postIds = page.stream().map(CommunityPost::getId).toList();
 		Map<Long, Long> countsByPostId = loadRecommendCounts(postIds);
 		Set<Long> recommendedPostIds = viewerUserId == null
 				? Set.of()
 				: communityPostRecommendRepository.findPostIdsRecommendedByUser(viewerUserId, postIds);
-
-		return posts.stream()
+		List<CommunityPostResponse> items = page.stream()
 				.map(post -> toResponse(
 						post,
 						countsByPostId.getOrDefault(post.getId(), 0L),
 						recommendedPostIds.contains(post.getId())))
 				.toList();
+		return new CommunityPostListPageResponse(items, hasMore);
+	}
+
+	private Instant resolveCursorCreatedAt(Instant cursorCreatedAt, long cursorId) {
+		if (cursorCreatedAt == null) {
+			return null;
+		}
+		CommunityPost anchor = communityPostRepository.findById(cursorId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid cursor"));
+		entityManager.refresh(anchor);
+		return cursorForDatabase(anchor.getCreatedAt());
+	}
+
+	private static Instant cursorForDatabase(Instant instant) {
+		return instant.truncatedTo(ChronoUnit.SECONDS);
 	}
 
 	@Transactional
