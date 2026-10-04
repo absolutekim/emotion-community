@@ -130,22 +130,34 @@ export default function CommunityPostListSection({
       }
 
       setExpandedCommentsPostId(focusTarget.postId)
-      if (!(focusTarget.postId in commentsByPostId)) {
-        await loadComments(focusTarget.postId)
+      let comments = commentsByPostId[focusTarget.postId]
+      if (!comments) {
+        comments = (await loadComments(focusTarget.postId)) ?? undefined
+      }
+      if (!comments) {
         return
       }
 
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 100)
-      })
-      const commentEl = document.getElementById(`community-comment-${focusTarget.commentId}`)
+      let commentEl: HTMLElement | null = null
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve())
+        })
+        commentEl = document.getElementById(`community-comment-${focusTarget.commentId}`)
+        if (commentEl) {
+          break
+        }
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 50)
+        })
+      }
       if (!commentEl) {
         return
       }
       commentEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
       commentEl.classList.add('post-comments__item--focus')
       window.setTimeout(() => {
-        commentEl.classList.remove('post-comments__item--focus')
+        commentEl?.classList.remove('post-comments__item--focus')
       }, 4000)
       appliedFocusRef.current = focusKey
       onFocusHandled?.()
@@ -154,14 +166,16 @@ export default function CommunityPostListSection({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTarget, posts, commentsByPostId, onFocusHandled])
 
-  async function loadComments(postId: number) {
+  async function loadComments(postId: number): Promise<CommunityPostCommentResponse[] | null> {
     setCommentsLoadingPostId(postId)
     setCommentsError(null)
     try {
       const list = await fetchCommunityPostComments(postId)
       setCommentsByPostId((prev) => ({ ...prev, [postId]: list }))
+      return list
     } catch {
       setCommentsError('댓글을 불러오지 못했습니다.')
+      return null
     } finally {
       setCommentsLoadingPostId(null)
     }
