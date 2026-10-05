@@ -130,7 +130,7 @@ export default function CommunityPostListSection({
       }
 
       setExpandedCommentsPostId(focusTarget.postId)
-      let comments = commentsByPostId[focusTarget.postId]
+      let comments: CommunityPostCommentResponse[] | undefined = commentsByPostId[focusTarget.postId]
       if (!comments) {
         comments = (await loadComments(focusTarget.postId)) ?? undefined
       }
