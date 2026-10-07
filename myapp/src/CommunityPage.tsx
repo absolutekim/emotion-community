@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { parseCommunityFocusSearchParams } from './communityFocus.ts'
 import {
   abandonCommunityPostImageUpload,
@@ -20,14 +20,10 @@ type CommunityPageProps = {
 
 export default function CommunityPage({ authUser }: CommunityPageProps) {
   const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
   const focusTarget = useMemo(
     () => parseCommunityFocusSearchParams(searchParams),
     [searchParams],
   )
-  const handleFocusHandled = useCallback(() => {
-    navigate('/community', { replace: true })
-  }, [navigate])
 
   const [posts, setPosts] = useState<CommunityPostResponse[]>([])
   const [listLoading, setListLoading] = useState(true)
@@ -76,7 +72,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     const focusPostId = focusTarget?.postId ?? null
     pendingFocusPostIdRef.current = focusPostId
     void loadFirstPage(focusPostId ?? undefined)
-  }, [searchParams, focusTarget?.postId, loadFirstPage])
+  }, [focusTarget?.postId, loadFirstPage])
 
   const loadMorePosts = useCallback(async () => {
     if (!listHasMore || listLoadMoreLoading || posts.length === 0) {
@@ -251,7 +247,6 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
             authUser={authUser}
             listOwnerRef={listOwnerRef}
             focusTarget={focusTarget}
-            onFocusHandled={handleFocusHandled}
             onPostUpdated={(post) => {
               setPosts((prev) => prev.map((item) => (item.id === post.id ? post : item)))
             }}
