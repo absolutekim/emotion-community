@@ -17,6 +17,18 @@ const post151: CommunityPostResponse = {
   imageViewUrl: null,
 }
 
+const newerThan151: CommunityPostResponse[] = Array.from({ length: 3 }, (_, i) => ({
+  id: 200 + i,
+  title: `newer-${i}`,
+  body: 'b',
+  authorUserId: 2,
+  authorDisplayName: '회원',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  recommendCount: 0,
+  recommendedByMe: false,
+  imageViewUrl: null,
+}))
+
 const defaultTwenty: CommunityPostResponse[] = Array.from({ length: 20 }, (_, i) => ({
   id: 9000 + i,
   title: `default-${i}`,
@@ -80,7 +92,14 @@ describe('CommunityPage focus deep link', () => {
     mockedFetchPage.mockReset()
     mockedFetchPage.mockImplementation(async (options) => {
       if (options?.aroundPostId === 151) {
-        return { ok: true as const, data: { items: [post151], hasMore: false } }
+        return {
+          ok: true as const,
+          data: {
+            items: [...newerThan151, post151],
+            hasMore: true,
+            hasMoreNewer: true,
+          },
+        }
       }
       return { ok: true as const, data: { items: defaultTwenty, hasMore: true } }
     })
@@ -96,6 +115,7 @@ describe('CommunityPage focus deep link', () => {
 
     await waitFor(() => {
       expect(screen.getByText('REPLY_THREAD_VERIFY')).toBeInTheDocument()
+      expect(screen.getByText('newer-0')).toBeInTheDocument()
     })
 
     await waitFor(

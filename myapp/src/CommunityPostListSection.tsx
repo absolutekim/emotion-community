@@ -18,8 +18,11 @@ import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.t
 type CommunityPostListSectionProps = {
   posts: CommunityPostResponse[]
   listHasMore: boolean
+  listHasMoreNewer?: boolean
   listLoadMoreLoading: boolean
+  listLoadNewerLoading?: boolean
   onLoadMore: () => void
+  onLoadNewer?: () => void
   authUser: UserResponse | null
   listOwnerRef: MutableRefObject<number | null>
   onPostUpdated: (post: CommunityPostResponse) => void
@@ -39,8 +42,11 @@ function formatCreatedAt(iso: string): string {
 export default function CommunityPostListSection({
   posts,
   listHasMore,
+  listHasMoreNewer = false,
   listLoadMoreLoading,
+  listLoadNewerLoading = false,
   onLoadMore,
+  onLoadNewer,
   authUser,
   listOwnerRef,
   onPostUpdated,
@@ -49,6 +55,27 @@ export default function CommunityPostListSection({
   focusTarget = null,
 }: CommunityPostListSectionProps) {
   const appliedFocusRef = useRef<string | null>(null)
+  const loadNewerSentinelRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!listHasMoreNewer || !onLoadNewer || listLoadNewerLoading) {
+      return
+    }
+    const sentinel = loadNewerSentinelRef.current
+    if (!sentinel) {
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onLoadNewer()
+        }
+      },
+      { root: null, rootMargin: '120px 0px 0px 0px', threshold: 0 },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [listHasMoreNewer, listLoadNewerLoading, onLoadNewer, posts.length])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editBody, setEditBody] = useState('')
@@ -655,6 +682,15 @@ export default function CommunityPostListSection({
         <p className="alert alert--error" role="alert">
           {commentsError}
         </p>
+      )}
+      {(listHasMoreNewer || listLoadNewerLoading) && (
+        <div
+          ref={loadNewerSentinelRef}
+          className="community-feed__load-newer"
+          aria-hidden={!listHasMoreNewer}
+        >
+          {listLoadNewerLoading && <p className="status-muted">더 최신 글 불러오는 중…</p>}
+        </div>
       )}
       <ul className="post-list">
         {posts.map((post) => (

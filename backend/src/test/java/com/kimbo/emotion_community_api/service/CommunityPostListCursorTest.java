@@ -193,5 +193,29 @@ class CommunityPostListCursorTest {
 		var around = communityPostService.listPublicAround(null, anchorId, 20);
 		assertThat(around.items().stream().map(CommunityPostResponse::id).toList()).contains(anchorId);
 		assertThat(around.items()).hasSizeLessThanOrEqualTo(20);
+		assertThat(around.items().getFirst().id()).isNotEqualTo(anchorId);
+		assertThat(around.hasMoreNewer()).isTrue();
+		assertThat(around.hasMore()).isTrue();
+
+		CommunityPostResponse newestVisible = around.items().getFirst();
+		var newerPage = communityPostService.listPublicPageNewer(
+				null, 20, newestVisible.createdAt(), newestVisible.id());
+		assertThat(newerPage.items()).isNotEmpty();
+		assertThat(newerPage.hasMoreNewer()).isNotNull();
+	}
+
+	@Test
+	void aroundPostAnchorAtGlobalEndHasNoNewerSide() {
+		List<Long> ids = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "end-" + i, "body"));
+			ids.add(saved.getId());
+		}
+		stampDescendingTimes(ids, Instant.parse("2028-01-01T00:00:00Z"));
+		long newestId = ids.getFirst();
+
+		var around = communityPostService.listPublicAround(null, newestId, 20);
+		assertThat(around.items().getFirst().id()).isEqualTo(newestId);
+		assertThat(around.hasMoreNewer()).isFalse();
 	}
 }
