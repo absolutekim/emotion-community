@@ -28,7 +28,9 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   const [posts, setPosts] = useState<CommunityPostResponse[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listHasMore, setListHasMore] = useState(false)
+  const [listHasMoreNewer, setListHasMoreNewer] = useState(false)
   const [listLoadMoreLoading, setListLoadMoreLoading] = useState(false)
+  const [listLoadNewerLoading, setListLoadNewerLoading] = useState(false)
   const [listError, setListError] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
@@ -50,6 +52,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     setListError(null)
     setPosts([])
     setListHasMore(false)
+    setListHasMoreNewer(false)
 
     const result = await fetchCommunityPostsPage(
       aroundPostId != null ? { aroundPostId } : undefined,
@@ -65,6 +68,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     }
     setPosts(result.data.items)
     setListHasMore(result.data.hasMore)
+    setListHasMoreNewer(result.data.hasMoreNewer === true)
   }, [])
 
   useEffect(() => {
@@ -98,6 +102,43 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     })
     setListHasMore(result.data.hasMore)
   }, [listHasMore, listLoadMoreLoading, posts])
+
+  const loadNewerPosts = useCallback(async () => {
+    if (!listHasMoreNewer || listLoadNewerLoading || posts.length === 0) {
+      return
+    }
+    const revision = listRevisionRef.current
+    const first = posts[0]
+    const prevScrollHeight = document.documentElement.scrollHeight
+    const prevScrollTop = window.scrollY
+    setListLoadNewerLoading(true)
+    const result = await fetchCommunityPostsPage({
+      newerCursor: { cursorCreatedAt: first.createdAt, cursorId: first.id },
+    })
+    setListLoadNewerLoading(false)
+    if (revision !== listRevisionRef.current) {
+      return
+    }
+    if (!result.ok) {
+      return
+    }
+    setPosts((prev) => {
+      const existing = new Set(prev.map((item) => item.id))
+      const prepended = result.data.items.filter((item) => !existing.has(item.id))
+      if (prepended.length === 0) {
+        return prev
+      }
+      return [...prepended, ...prev]
+    })
+    const moreNewer = result.data.hasMoreNewer ?? result.data.hasMore
+    setListHasMoreNewer(moreNewer)
+    requestAnimationFrame(() => {
+      const delta = document.documentElement.scrollHeight - prevScrollHeight
+      if (delta > 0) {
+        window.scrollTo(0, prevScrollTop + delta)
+      }
+    })
+  }, [listHasMoreNewer, listLoadNewerLoading, posts])
 
   const clearPendingImage = useCallback(() => {
     if (imagePreviewUrl) {
@@ -242,8 +283,11 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
           <CommunityPostListSection
             posts={posts}
             listHasMore={listHasMore}
+            listHasMoreNewer={listHasMoreNewer}
             listLoadMoreLoading={listLoadMoreLoading}
+            listLoadNewerLoading={listLoadNewerLoading}
             onLoadMore={() => void loadMorePosts()}
+            onLoadNewer={() => void loadNewerPosts()}
             authUser={authUser}
             listOwnerRef={listOwnerRef}
             focusTarget={focusTarget}
