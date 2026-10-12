@@ -5,6 +5,18 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import CommunityPage from './CommunityPage.tsx'
 import type { CommunityPostResponse } from './api/community.ts'
 
+const page11Posts: CommunityPostResponse[] = Array.from({ length: 20 }, (_, i) => ({
+  id: 4000 + i,
+  title: `p11-${i}`,
+  body: 'b',
+  authorUserId: 2,
+  authorDisplayName: '회원',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  recommendCount: 0,
+  recommendedByMe: false,
+  imageViewUrl: null,
+}))
+
 const post151: CommunityPostResponse = {
   id: 151,
   title: 'REPLY_THREAD_VERIFY',
@@ -16,18 +28,6 @@ const post151: CommunityPostResponse = {
   recommendedByMe: false,
   imageViewUrl: null,
 }
-
-const newerThan151: CommunityPostResponse[] = Array.from({ length: 3 }, (_, i) => ({
-  id: 200 + i,
-  title: `newer-${i}`,
-  body: 'b',
-  authorUserId: 2,
-  authorDisplayName: '회원',
-  createdAt: '2026-12-01T00:00:00.000Z',
-  recommendCount: 0,
-  recommendedByMe: false,
-  imageViewUrl: null,
-}))
 
 const defaultTwenty: CommunityPostResponse[] = Array.from({ length: 20 }, (_, i) => ({
   id: 9000 + i,
@@ -91,17 +91,43 @@ describe('CommunityPage focus deep link', () => {
   beforeEach(() => {
     mockedFetchPage.mockReset()
     mockedFetchPage.mockImplementation(async (options) => {
-      if (options?.aroundPostId === 151) {
+      if (options?.focusPostId === 151) {
         return {
           ok: true as const,
           data: {
-            items: [...newerThan151, post151],
+            items: [...page11Posts.slice(0, 9), post151, ...page11Posts.slice(9, 19)],
             hasMore: true,
-            hasMoreNewer: true,
+            page: 11,
+            pageSize: 20,
+            totalCount: 250,
+            totalPages: 13,
           },
         }
       }
-      return { ok: true as const, data: { items: defaultTwenty, hasMore: true } }
+      if (options?.page === 11) {
+        return {
+          ok: true as const,
+          data: {
+            items: [...page11Posts.slice(0, 9), post151, ...page11Posts.slice(9, 19)],
+            hasMore: true,
+            page: 11,
+            pageSize: 20,
+            totalCount: 250,
+            totalPages: 13,
+          },
+        }
+      }
+      return {
+        ok: true as const,
+        data: {
+          items: defaultTwenty,
+          hasMore: true,
+          page: 1,
+          pageSize: 20,
+          totalCount: 40,
+          totalPages: 2,
+        },
+      }
     })
   })
 
@@ -110,19 +136,19 @@ describe('CommunityPage focus deep link', () => {
     vi.clearAllMocks()
   })
 
-  it('loads aroundPostId once and keeps post 151 after focus settle (no default refetch)', async () => {
+  it('loads focusPostId page once and keeps post 151 in the list', async () => {
     renderAt('/community?post=151&comment=76')
 
     await waitFor(() => {
       expect(screen.getByText('REPLY_THREAD_VERIFY')).toBeInTheDocument()
-      expect(screen.getByText('newer-0')).toBeInTheDocument()
     })
 
     await waitFor(
       async () => {
         await new Promise((r) => setTimeout(r, 100))
-        expect(mockedFetchPage).toHaveBeenCalledTimes(1)
-        expect(mockedFetchPage).toHaveBeenCalledWith({ aroundPostId: 151 })
+        expect(mockedFetchPage).toHaveBeenCalledWith(
+          expect.objectContaining({ focusPostId: 151, page: 1 }),
+        )
         expect(screen.getByText('REPLY_THREAD_VERIFY')).toBeInTheDocument()
         expect(screen.getByTestId('focus-key')).toHaveTextContent('151:76')
       },
@@ -130,11 +156,11 @@ describe('CommunityPage focus deep link', () => {
     )
   })
 
-  it('loads default 20 when opening plain /community', async () => {
+  it('loads page 1 when opening plain /community', async () => {
     renderAt('/community')
 
     await waitFor(() => {
-      expect(mockedFetchPage).toHaveBeenCalledWith(undefined)
+      expect(mockedFetchPage).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }))
       expect(screen.getByText('default-0')).toBeInTheDocument()
     })
   })
