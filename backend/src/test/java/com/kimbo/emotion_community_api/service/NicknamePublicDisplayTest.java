@@ -70,7 +70,7 @@ class NicknamePublicDisplayTest {
 		legacy.setNickname("나중닉네임");
 		userRepository.saveAndFlush(legacy);
 
-		var listed = postService.listPublicAround(null, post.id(), 20).items().stream()
+		var listed = postService.listPublicByPageNumber(null, 1, 20, post.id()).items().stream()
 				.filter(p -> p.id() == post.id()).findFirst().orElseThrow();
 		assertThat(listed.authorDisplayName()).isEqualTo("나중닉네임");
 		assertThat(listed.authorUserId()).isEqualTo(legacy.getId());
