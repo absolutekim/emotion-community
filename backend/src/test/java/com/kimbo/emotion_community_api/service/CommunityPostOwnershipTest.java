@@ -130,7 +130,7 @@ class CommunityPostOwnershipTest {
 		userA.setNickname("별명테스트");
 		userRepository.saveAndFlush(userA);
 
-		var listed = communityPostService.listPublic(null).stream()
+		var listed = communityPostService.listPublicAround(null, postIdA, 20).items().stream()
 				.filter(p -> p.id() == postIdA)
 				.findFirst()
 				.orElseThrow();

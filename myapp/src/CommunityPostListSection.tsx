@@ -17,6 +17,9 @@ import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.t
 
 type CommunityPostListSectionProps = {
   posts: CommunityPostResponse[]
+  listHasMore: boolean
+  listLoadMoreLoading: boolean
+  onLoadMore: () => void
   authUser: UserResponse | null
   listOwnerRef: MutableRefObject<number | null>
   onPostUpdated: (post: CommunityPostResponse) => void
@@ -36,6 +39,9 @@ function formatCreatedAt(iso: string): string {
 
 export default function CommunityPostListSection({
   posts,
+  listHasMore,
+  listLoadMoreLoading,
+  onLoadMore,
   authUser,
   listOwnerRef,
   onPostUpdated,
@@ -824,6 +830,18 @@ export default function CommunityPostListSection({
           </li>
         ))}
       </ul>
+      {listHasMore && (
+        <div className="btn-row btn-row--center">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => onLoadMore()}
+            disabled={listLoadMoreLoading}
+          >
+            {listLoadMoreLoading ? '불러오는 중…' : '더보기'}
+          </button>
+        </div>
+      )}
     </>
   )
 }
