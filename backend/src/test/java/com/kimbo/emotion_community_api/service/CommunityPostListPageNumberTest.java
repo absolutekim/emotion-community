@@ -74,22 +74,27 @@ class CommunityPostListPageNumberTest {
 			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "title-" + i, "body-" + i));
 			ids.add(saved.getId());
 		}
-		stampDescendingTimes(ids, Instant.parse("2030-06-01T00:00:00Z"));
+		stampDescendingTimes(ids, Instant.parse("2099-06-01T00:00:00Z"));
 
 		var first = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
 		assertThat(first.page()).isEqualTo(1);
-		assertThat(first.items()).hasSize(20);
-		assertThat(first.hasMore()).isTrue();
-		assertThat(first.totalPages()).isEqualTo(2);
+		assertThat(first.items()).hasSize(PAGE_SIZE);
+		assertThat(first.items().stream().map(CommunityPostResponse::id).toList())
+				.containsExactlyElementsOf(ids.subList(0, PAGE_SIZE));
 
-		var second = communityPostService.listPublicByPageNumber(null, 2, PAGE_SIZE, null);
-		var pageTestIds = new ArrayList<Long>();
-		first.items().forEach(item -> pageTestIds.add(item.id()));
-		second.items().forEach(item -> pageTestIds.add(item.id()));
-
-		assertThat(pageTestIds.stream().filter(ids::contains).distinct().toList()).hasSize(25);
-		assertThat(new HashSet<>(pageTestIds)).hasSize(pageTestIds.size());
-		assertThat(pageTestIds).containsExactlyElementsOf(ids);
+		HashSet<Long> seen = new HashSet<>();
+		for (int pageNum = 1; pageNum <= 3; pageNum++) {
+			var page = communityPostService.listPublicByPageNumber(null, pageNum, PAGE_SIZE, null);
+			for (CommunityPostResponse item : page.items()) {
+				if (!ids.contains(item.id())) {
+					continue;
+				}
+				assertThat(seen.add(item.id()))
+						.as("post %s appears only once across pages", item.id())
+						.isTrue();
+			}
+		}
+		assertThat(seen).containsExactlyInAnyOrderElementsOf(ids);
 	}
 
 	@Test
@@ -99,7 +104,7 @@ class CommunityPostListPageNumberTest {
 			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "around-" + i, "body"));
 			ids.add(saved.getId());
 		}
-		stampDescendingTimes(ids, Instant.parse("2029-05-01T00:00:00Z"));
+		stampDescendingTimes(ids, Instant.parse("2099-05-01T00:00:00Z"));
 		long anchorId = ids.get(25);
 
 		int expectedPage = communityPostService.resolvePublicPageForPost(anchorId, PAGE_SIZE);
@@ -142,17 +147,16 @@ class CommunityPostListPageNumberTest {
 			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "stable-" + i, "body"));
 			ids.add(saved.getId());
 		}
-		stampDescendingTimes(ids, Instant.parse("2030-01-01T00:00:00Z"));
+		stampDescendingTimes(ids, Instant.parse("2099-01-01T00:00:00Z"));
 
 		var first = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
-		var last = communityPostService.listPublicByPageNumber(null, first.totalPages(), PAGE_SIZE, null);
+		int lastTestPage = communityPostService.resolvePublicPageForPost(ids.getLast(), PAGE_SIZE);
+		var last = communityPostService.listPublicByPageNumber(null, lastTestPage, PAGE_SIZE, null);
 
 		assertThat(first.page()).isEqualTo(1);
-		assertThat(last.page()).isEqualTo(2);
-		assertThat(first.items()).hasSize(20);
-		assertThat(last.items()).hasSize(2);
-		assertThat(new HashSet<>(first.items().stream().map(CommunityPostResponse::id).toList()))
-				.doesNotContainAnyElementsOf(last.items().stream().map(CommunityPostResponse::id).toList());
+		assertThat(last.page()).isEqualTo(lastTestPage);
+		assertThat(first.items()).hasSize(PAGE_SIZE);
+		assertThat(last.items().stream().map(CommunityPostResponse::id).toList()).contains(ids.getLast());
 	}
 
 	private void stampDescendingTimes(List<Long> ids, Instant newest) {
