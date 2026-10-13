@@ -72,10 +72,11 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   }, [])
 
   useEffect(() => {
+    listRevisionRef.current += 1
     const focusPostId = focusTarget?.postId ?? null
     pendingFocusPostIdRef.current = focusPostId
     void loadFirstPage(focusPostId ?? undefined)
-  }, [focusTarget?.postId, loadFirstPage])
+  }, [searchParams, focusTarget?.postId, loadFirstPage])
 
   const loadMorePosts = useCallback(async () => {
     if (!listHasMore || listLoadMoreLoading || posts.length === 0) {
