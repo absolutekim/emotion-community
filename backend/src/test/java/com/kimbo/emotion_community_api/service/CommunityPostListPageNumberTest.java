@@ -74,7 +74,7 @@ class CommunityPostListPageNumberTest {
 			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "title-" + i, "body-" + i));
 			ids.add(saved.getId());
 		}
-		stampDescendingTimes(ids, Instant.parse("2099-06-01T00:00:00Z"));
+		stampDescendingTimes(ids, Instant.parse("2037-06-01T00:00:00Z"));
 
 		var first = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
 		assertThat(first.page()).isEqualTo(1);
@@ -104,7 +104,7 @@ class CommunityPostListPageNumberTest {
 			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "around-" + i, "body"));
 			ids.add(saved.getId());
 		}
-		stampDescendingTimes(ids, Instant.parse("2099-05-01T00:00:00Z"));
+		stampDescendingTimes(ids, Instant.parse("2037-05-01T00:00:00Z"));
 		long anchorId = ids.get(25);
 
 		int expectedPage = communityPostService.resolvePublicPageForPost(anchorId, PAGE_SIZE);
@@ -147,7 +147,7 @@ class CommunityPostListPageNumberTest {
 			CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "stable-" + i, "body"));
 			ids.add(saved.getId());
 		}
-		stampDescendingTimes(ids, Instant.parse("2099-01-01T00:00:00Z"));
+		stampDescendingTimes(ids, Instant.parse("2037-01-01T00:00:00Z"));
 
 		var first = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
 		int lastTestPage = communityPostService.resolvePublicPageForPost(ids.getLast(), PAGE_SIZE);
