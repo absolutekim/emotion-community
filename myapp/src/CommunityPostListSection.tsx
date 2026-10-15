@@ -56,9 +56,14 @@ export default function CommunityPostListSection({
 }: CommunityPostListSectionProps) {
   const appliedFocusRef = useRef<string | null>(null)
   const loadNewerSentinelRef = useRef<HTMLDivElement | null>(null)
+  const [focusScrollSettled, setFocusScrollSettled] = useState(focusTarget == null)
 
   useEffect(() => {
-    if (!listHasMoreNewer || !onLoadNewer || listLoadNewerLoading) {
+    setFocusScrollSettled(focusTarget == null)
+  }, [focusTarget])
+
+  useEffect(() => {
+    if (!focusScrollSettled || !listHasMoreNewer || !onLoadNewer || listLoadNewerLoading) {
       return
     }
     const sentinel = loadNewerSentinelRef.current
@@ -75,7 +80,7 @@ export default function CommunityPostListSection({
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [listHasMoreNewer, listLoadNewerLoading, onLoadNewer, posts.length])
+  }, [focusScrollSettled, listHasMoreNewer, listLoadNewerLoading, onLoadNewer, posts.length])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editBody, setEditBody] = useState('')
@@ -131,6 +136,7 @@ export default function CommunityPostListSection({
   useEffect(() => {
     if (focusTarget === null) {
       appliedFocusRef.current = null
+      setFocusScrollSettled(true)
       return
     }
     if (!posts.some((post) => post.id === focusTarget.postId)) {
@@ -150,6 +156,7 @@ export default function CommunityPostListSection({
 
       if (focusTarget.commentId === undefined) {
         appliedFocusRef.current = focusKey
+        setFocusScrollSettled(true)
         return
       }
 
@@ -159,6 +166,7 @@ export default function CommunityPostListSection({
         comments = (await loadComments(focusTarget.postId)) ?? undefined
       }
       if (!comments) {
+        setFocusScrollSettled(true)
         return
       }
 
@@ -176,6 +184,7 @@ export default function CommunityPostListSection({
         })
       }
       if (!commentEl) {
+        setFocusScrollSettled(true)
         return
       }
       commentEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -184,6 +193,7 @@ export default function CommunityPostListSection({
         commentEl?.classList.remove('post-comments__item--focus')
       }, 4000)
       appliedFocusRef.current = focusKey
+      setFocusScrollSettled(true)
     })()
   // loadComments is stable enough for focus handling; commentsByPostId triggers re-run after load.
   // eslint-disable-next-line react-hooks/exhaustive-deps
