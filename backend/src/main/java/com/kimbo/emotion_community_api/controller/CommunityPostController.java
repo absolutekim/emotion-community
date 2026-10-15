@@ -49,13 +49,27 @@ public class CommunityPostController {
 			@RequestParam(defaultValue = "20") int limit,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant cursorCreatedAt,
 			@RequestParam(required = false) Long cursorId,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant newerCursorCreatedAt,
+			@RequestParam(required = false) Long newerCursorId,
 			@RequestParam(required = false) Long aroundPostId) {
 		if (aroundPostId != null) {
-			if (cursorCreatedAt != null || cursorId != null) {
+			if (cursorCreatedAt != null || cursorId != null || newerCursorCreatedAt != null || newerCursorId != null) {
 				throw new org.springframework.web.server.ResponseStatusException(
 						HttpStatus.BAD_REQUEST, "aroundPostId cannot be combined with cursor");
 			}
 			return communityPostService.listPublicAround(optionalCurrentUserId().orElse(null), aroundPostId, limit);
+		}
+		if (newerCursorCreatedAt != null || newerCursorId != null) {
+			if (cursorCreatedAt != null || cursorId != null) {
+				throw new org.springframework.web.server.ResponseStatusException(
+						HttpStatus.BAD_REQUEST, "Newer cursor cannot be combined with older cursor");
+			}
+			if ((newerCursorCreatedAt == null) != (newerCursorId == null)) {
+				throw new org.springframework.web.server.ResponseStatusException(
+						HttpStatus.BAD_REQUEST, "Newer cursor createdAt and id must be provided together");
+			}
+			return communityPostService.listPublicPageNewer(
+					optionalCurrentUserId().orElse(null), limit, newerCursorCreatedAt, newerCursorId);
 		}
 		return communityPostService.listPublicPage(
 				optionalCurrentUserId().orElse(null), limit, cursorCreatedAt, cursorId);

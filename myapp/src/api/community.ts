@@ -210,10 +210,12 @@ export type CommunityPostPageCursor = {
 export type CommunityPostListPage = {
   items: CommunityPostResponse[]
   hasMore: boolean
+  hasMoreNewer?: boolean | null
 }
 
 export type CommunityPostPageOptions = {
   cursor?: CommunityPostPageCursor | null
+  newerCursor?: CommunityPostPageCursor | null
   aroundPostId?: number
   limit?: number
 }
@@ -231,6 +233,9 @@ export async function fetchCommunityPostsPage(
     params.set('limit', String(limit))
     if (options?.aroundPostId != null) {
       params.set('aroundPostId', String(options.aroundPostId))
+    } else if (options?.newerCursor) {
+      params.set('newerCursorCreatedAt', options.newerCursor.cursorCreatedAt)
+      params.set('newerCursorId', String(options.newerCursor.cursorId))
     } else if (options?.cursor) {
       params.set('cursorCreatedAt', options.cursor.cursorCreatedAt)
       params.set('cursorId', String(options.cursor.cursorId))
