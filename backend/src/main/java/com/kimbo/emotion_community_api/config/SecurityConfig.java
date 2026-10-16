@@ -70,6 +70,8 @@ public class SecurityConfig {
 							.authenticated()
 												.requestMatchers(HttpMethod.POST, "/api/community/posts/*/recommend").authenticated()
 						.requestMatchers(HttpMethod.DELETE, "/api/community/posts/*/recommend").authenticated()
+						.requestMatchers("/api/community/posts/images", "/api/community/posts/images/**")
+							.authenticated()
 						.requestMatchers(HttpMethod.POST, "/api/community/posts").authenticated()
 						.requestMatchers(HttpMethod.POST, "/api/community/posts/*/comments").authenticated()
 						.requestMatchers(HttpMethod.PUT, "/api/community/posts/**").authenticated()

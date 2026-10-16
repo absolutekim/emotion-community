@@ -111,7 +111,7 @@ class CommunityPostOwnershipTest {
 
 	@Test
 	void createStillWorks() {
-		var created = communityPostService.create(userA.getId(), new CreateCommunityPostRequest("new", "content"));
+		var created = communityPostService.create(userA.getId(), new CreateCommunityPostRequest("new", "content", null));
 		assertThat(created.title()).isEqualTo("new");
 		assertThat(created.authorUserId()).isEqualTo(userA.getId());
 		assertThat(created.authorDisplayName()).isEqualTo(NicknamePolicy.PUBLIC_FALLBACK);
