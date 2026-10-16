@@ -130,10 +130,7 @@ class CommunityPostOwnershipTest {
 		userA.setNickname("별명테스트");
 		userRepository.saveAndFlush(userA);
 
-		var listed = communityPostService.listPublicByPageNumber(null, 1, 20, postIdA).items().stream()
-				.filter(p -> p.id() == postIdA)
-				.findFirst()
-				.orElseThrow();
+		var listed = communityPostService.getPublic(null, postIdA);
 
 		assertThat(listed.authorDisplayName()).isEqualTo("별명테스트");
 		assertThat(listed.authorUserId()).isEqualTo(userA.getId());
