@@ -14,6 +14,7 @@ import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.NicknamePolicy;
 
 @Service
 public class CommunityPostService {
@@ -43,6 +44,11 @@ public class CommunityPostService {
 
 	@Transactional(readOnly = true)
 	public List<CommunityPostResponse> listPublic() {
+		return listPublic(null);
+	}
+
+	@Transactional(readOnly = true)
+	public List<CommunityPostResponse> listPublic(Long viewerUserId) {
 		return communityPostRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
 				.map(this::toResponse)
 				.toList();
@@ -71,11 +77,13 @@ public class CommunityPostService {
 	}
 
 	private CommunityPostResponse toResponse(CommunityPost post) {
+		User author = post.getAuthor();
 		return new CommunityPostResponse(
 				post.getId(),
 				post.getTitle(),
 				post.getBody(),
-				post.getAuthor().getLoginId(),
+				author.getId(),
+				NicknamePolicy.publicDisplayName(author),
 				post.getCreatedAt());
 	}
 }

@@ -17,15 +17,22 @@ type AuthSessionState =
 type AuthFormView = 'none' | 'login' | 'signup'
 
 type AuthSectionProps = {
+  authUser: UserResponse | null
   onLogoutSuccess: () => void
   onAuthChange: (user: UserResponse | null) => void
 }
 
-export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSectionProps) {
+function headerUserLabel(user: UserResponse): string {
+  const trimmed = user.nickname?.trim()
+  return trimmed ? trimmed : user.loginId
+}
+
+export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }: AuthSectionProps) {
   const [session, setSession] = useState<AuthSessionState>({ kind: 'loading' })
   const [formView, setFormView] = useState<AuthFormView>('none')
 
   const [loginId, setLoginId] = useState('')
+  const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -59,6 +66,22 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
     }
   }, [session, onAuthChange])
 
+  useEffect(() => {
+    if (authUser === null) return
+    setSession((prev) => {
+      if (prev.kind !== 'authenticated' || prev.user.id !== authUser.id) {
+        return prev
+      }
+      if (
+        prev.user.nickname === authUser.nickname &&
+        prev.user.loginId === authUser.loginId
+      ) {
+        return prev
+      }
+      return { kind: 'authenticated', user: authUser }
+    })
+  }, [authUser])
+
   function openLogin() {
     setFormView('login')
     setFormError(null)
@@ -73,6 +96,7 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
     setFormNotice(null)
     setFieldErrors({})
     setLoginId('')
+    setNickname('')
     setPassword('')
   }
 
@@ -81,6 +105,7 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
     setFormError(null)
     setFormNotice(null)
     setFieldErrors({})
+    setNickname('')
     setPassword('')
   }
 
@@ -88,11 +113,12 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
     event.preventDefault()
     if (submitting) return
 
-    const errors = validateSignup(loginId, password)
-    if (errors.loginId || errors.password) {
+    const errors = validateSignup(loginId, password, nickname)
+    if (errors.loginId || errors.password || errors.nickname) {
       setFieldErrors({
         ...(errors.loginId ? { loginId: errors.loginId } : {}),
         ...(errors.password ? { password: errors.password } : {}),
+        ...(errors.nickname ? { nickname: errors.nickname } : {}),
       })
       setFormError(null)
       return
@@ -104,7 +130,7 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
     setFormNotice(null)
 
     const id = loginId.trim()
-    const result = await signup(id, password)
+    const result = await signup(id, password, nickname.trim())
     setSubmitting(false)
 
     if (result.ok) {
@@ -203,7 +229,9 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
           <>
             <span>
               <span className="status-muted">로그인 </span>
-              <span className="auth-user">{session.user.loginId}</span>
+              <span className="auth-user auth-user--id" title={session.user.loginId}>
+                {headerUserLabel(session.user)}
+              </span>
             </span>
             <button
               type="button"
@@ -321,6 +349,24 @@ export default function AuthSection({ onLogoutSuccess, onAuthChange }: AuthSecti
           {fieldErrors.password && (
             <p className="alert alert--error" role="alert">
               {fieldErrors.password}
+            </p>
+          )}
+          <label className="field-label" htmlFor="auth-signup-nickname">
+            닉네임 (2–20자)
+          </label>
+          <input
+            id="auth-signup-nickname"
+            className="field"
+            type="text"
+            autoComplete="nickname"
+            maxLength={20}
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            disabled={submitting}
+          />
+          {fieldErrors.nickname && (
+            <p className="alert alert--error" role="alert">
+              {fieldErrors.nickname}
             </p>
           )}
           {formError && (
