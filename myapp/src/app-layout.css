@@ -1105,6 +1105,39 @@ a.btn {
   padding: 1.15rem 1.05rem;
 }
 
+.community-title-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.community-title-list__item {
+  border-top: 1px solid var(--ec-border);
+  padding: 0.65rem 0;
+}
+
+.community-title-list__item:first-child {
+  border-top: none;
+  padding-top: 0.15rem;
+}
+
+.community-title-list__link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.community-title-list__link:hover {
+  text-decoration: underline;
+  color: var(--ec-primary, #3b6cf4);
+}
+
+.community-detail-nav {
+  margin-bottom: 0.5rem;
+}
+
 .community-pagination {
   margin-top: 1.25rem;
   padding-top: 1rem;
