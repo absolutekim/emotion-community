@@ -8,5 +8,7 @@ public record CommunityPostResponse(
 		String body,
 		long authorUserId,
 		String authorDisplayName,
-		Instant createdAt) {
+		Instant createdAt,
+		long recommendCount,
+		boolean recommendedByMe) {
 }
