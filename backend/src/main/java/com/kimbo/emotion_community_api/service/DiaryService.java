@@ -3,18 +3,23 @@ package com.kimbo.emotion_community_api.service;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.TimeZone;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.persistence.EntityManager;
+
 import com.kimbo.emotion_community_api.dao.DiaryRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.AnalyzeEmotionResponse;
 import com.kimbo.emotion_community_api.dto.CreateDiaryRequest;
+import com.kimbo.emotion_community_api.dto.DiaryListPageResponse;
 import com.kimbo.emotion_community_api.dto.DiaryResponse;
 import com.kimbo.emotion_community_api.dto.UpdateDiaryRequest;
 import com.kimbo.emotion_community_api.entity.Diary;
@@ -28,14 +33,17 @@ public class DiaryService {
 	private final DiaryRepository diaryRepository;
 	private final UserRepository userRepository;
 	private final EmotionInferenceService emotionInferenceService;
+	private final EntityManager entityManager;
 
 	public DiaryService(
 			DiaryRepository diaryRepository,
 			UserRepository userRepository,
-			EmotionInferenceService emotionInferenceService) {
+			EmotionInferenceService emotionInferenceService,
+			EntityManager entityManager) {
 		this.diaryRepository = diaryRepository;
 		this.userRepository = userRepository;
 		this.emotionInferenceService = emotionInferenceService;
+		this.entityManager = entityManager;
 	}
 
 	@Transactional
@@ -65,6 +73,33 @@ public class DiaryService {
 		return diaryRepository.findByUser_IdOrderByCreatedAtDescIdDesc(userId).stream()
 				.map(this::toResponse)
 				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public DiaryListPageResponse listPageForUser(
+			long userId,
+			int limit,
+			Instant cursorCreatedAt,
+			Long cursorId) {
+		if (limit < 1 || limit > 50) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
+		}
+		if ((cursorCreatedAt == null) != (cursorId == null)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cursor createdAt and id must be provided together");
+		}
+
+		Instant cursorCreatedAtDb = resolveCursorCreatedAt(userId, cursorCreatedAt, cursorId);
+		List<Diary> fetched = cursorCreatedAtDb == null
+				? diaryRepository.findByUser_IdOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, limit + 1))
+				: diaryRepository.findDiaryPageAfterCursor(
+						userId,
+						cursorCreatedAtDb,
+						cursorId,
+						PageRequest.of(0, limit + 1));
+		boolean hasMore = fetched.size() > limit;
+		List<Diary> page = hasMore ? fetched.subList(0, limit) : fetched;
+		List<DiaryResponse> items = page.stream().map(this::toResponse).toList();
+		return new DiaryListPageResponse(items, hasMore);
 	}
 
 	@Transactional(readOnly = true)
@@ -141,5 +176,19 @@ public class DiaryService {
 
 	private DiaryResponse toResponse(Diary diary) {
 		return new DiaryResponse(diary.getId(), diary.getContent(), diary.getEmotion(), diary.getCreatedAt());
+	}
+
+	private Instant resolveCursorCreatedAt(long userId, Instant cursorCreatedAt, Long cursorId) {
+		if (cursorCreatedAt == null) {
+			return null;
+		}
+		Diary anchor = diaryRepository.findByIdAndUser_Id(cursorId, userId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid cursor"));
+		entityManager.refresh(anchor);
+		return cursorForDatabase(anchor.getCreatedAt());
+	}
+
+	private static Instant cursorForDatabase(Instant instant) {
+		return instant.truncatedTo(ChronoUnit.SECONDS);
 	}
 }
