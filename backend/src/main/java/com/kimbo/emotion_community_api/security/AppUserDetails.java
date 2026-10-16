@@ -1,5 +1,6 @@
 package com.kimbo.emotion_community_api.security;
 
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 
@@ -9,16 +10,24 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.kimbo.emotion_community_api.entity.User;
 
-public class AppUserDetails implements UserDetails {
+public class AppUserDetails implements UserDetails, Serializable {
 
-	private final User user;
+	private static final long serialVersionUID = 1L;
+
+	private final long userId;
+	private final String loginId;
+	private final String passwordHash;
+	private final String nickname;
 
 	public AppUserDetails(User user) {
-		this.user = user;
+		this.userId = user.getId();
+		this.loginId = user.getLoginId();
+		this.passwordHash = user.getPasswordHash();
+		this.nickname = user.getNickname();
 	}
 
 	public User getUser() {
-		return user;
+		return User.fromSessionSnapshot(userId, loginId, passwordHash, nickname);
 	}
 
 	@Override
@@ -28,11 +37,11 @@ public class AppUserDetails implements UserDetails {
 
 	@Override
 	public String getPassword() {
-		return user.getPasswordHash();
+		return passwordHash;
 	}
 
 	@Override
 	public String getUsername() {
-		return user.getLoginId();
+		return loginId;
 	}
 }
