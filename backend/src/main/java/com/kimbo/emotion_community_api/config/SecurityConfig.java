@@ -69,6 +69,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/community/posts/*/comments").authenticated()
 						.requestMatchers(HttpMethod.PUT, "/api/community/posts/**").authenticated()
 						.requestMatchers(HttpMethod.DELETE, "/api/community/posts/**").authenticated()
+						.requestMatchers(HttpMethod.PUT, "/api/community/comments/**").authenticated()
 						.requestMatchers(HttpMethod.DELETE, "/api/community/comments/**").authenticated()
 						.anyRequest().denyAll())
 				.exceptionHandling(ex -> ex
