@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { parseCommunityFocusSearchParams } from './communityFocus.ts'
+import { COMMUNITY_PAGE_SIZE, parseCommunityPageParam } from './communityListPagination.ts'
 import {
   abandonCommunityPostImageUpload,
   COMMUNITY_POST_IMAGE_MAX_BYTES,
   createCommunityPost,
-  fetchCommunityPosts,
+  fetchCommunityPostsPage,
   requestCommunityPostImageUpload,
   uploadCommunityPostImageToS3,
   type CommunityPostResponse,
 } from './api/community.ts'
 import { communityImageUploadUserMessage } from './communityImageUpload.ts'
 import CommunityPostListSection from './CommunityPostListSection.tsx'
+import CommunityListPagination from './CommunityListPagination.tsx'
 import type { UserResponse } from './api/auth.ts'
 
 type CommunityPageProps = {
@@ -19,18 +21,17 @@ type CommunityPageProps = {
 }
 
 export default function CommunityPage({ authUser }: CommunityPageProps) {
-  const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const focusTarget = useMemo(
     () => parseCommunityFocusSearchParams(searchParams),
     [searchParams],
   )
-  const handleFocusHandled = useCallback(() => {
-    navigate('/community', { replace: true })
-  }, [navigate])
+  const pageFromUrl = useMemo(() => parseCommunityPageParam(searchParams), [searchParams])
 
   const [posts, setPosts] = useState<CommunityPostResponse[]>([])
   const [listLoading, setListLoading] = useState(true)
+  const [listPage, setListPage] = useState(1)
+  const [listTotalPages, setListTotalPages] = useState(0)
   const [listError, setListError] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
@@ -45,29 +46,59 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   const listRevisionRef = useRef(0)
   const listOwnerRef = useRef<number | null>(null)
 
-  const loadPosts = useCallback(async () => {
+  const loadListPage = useCallback(async () => {
     const revision = listRevisionRef.current
     setListLoading(true)
     setListError(null)
-    try {
-      const data = await fetchCommunityPosts()
-      if (revision === listRevisionRef.current) {
-        setPosts(data)
-      }
-    } catch {
-      if (revision === listRevisionRef.current) {
-        setListError('공개 글 목록을 불러올 수 없습니다.')
-      }
-    } finally {
-      if (revision === listRevisionRef.current) {
-        setListLoading(false)
-      }
+    setPosts([])
+
+    const useFocus = focusTarget != null
+    const result = await fetchCommunityPostsPage({
+      page: pageFromUrl,
+      limit: COMMUNITY_PAGE_SIZE,
+      focusPostId: useFocus ? focusTarget.postId : undefined,
+    })
+    if (revision !== listRevisionRef.current) {
+      return
     }
-  }, [])
+    setListLoading(false)
+
+    if (!result.ok) {
+      setListError('공개 글 목록을 불러올 수 없습니다.')
+      return
+    }
+
+    setPosts(result.data.items)
+    setListPage(result.data.page)
+    setListTotalPages(result.data.totalPages)
+
+    if (useFocus && result.data.page !== pageFromUrl) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.set('page', String(result.data.page))
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }, [focusTarget, pageFromUrl, setSearchParams])
 
   useEffect(() => {
-    void loadPosts()
-  }, [loadPosts])
+    listRevisionRef.current += 1
+    void loadListPage()
+  }, [loadListPage])
+
+  const goToPage = useCallback(
+    (target: number) => {
+      if (target < 1 || (listTotalPages > 0 && target > listTotalPages)) {
+        return
+      }
+      setSearchParams({ page: String(target) })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
+    [listTotalPages, setSearchParams],
+  )
 
   const clearPendingImage = useCallback(() => {
     if (imagePreviewUrl) {
@@ -180,12 +211,16 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
       return
     }
 
-    setPosts((prev) => {
-      if (prev.some((post) => post.id === result.data.id)) {
-        return prev
-      }
-      return [result.data, ...prev]
-    })
+    if (focusTarget === null && listPage === 1) {
+      setPosts((prev) => {
+        if (prev.some((post) => post.id === result.data.id)) {
+          return prev
+        }
+        return [result.data, ...prev].slice(0, COMMUNITY_PAGE_SIZE)
+      })
+    } else if (focusTarget === null && listPage !== 1) {
+      setSearchParams({ page: '1' })
+    }
     setTitle('')
     setBody('')
     clearPendingImage()
@@ -207,22 +242,29 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
           <p className="empty-state">아직 공개 글이 없습니다.</p>
         )}
         {!listLoading && !listError && posts.length > 0 && (
-          <CommunityPostListSection
-            posts={posts}
-            authUser={authUser}
-            listOwnerRef={listOwnerRef}
-            focusTarget={focusTarget}
-            onFocusHandled={handleFocusHandled}
-            onPostUpdated={(post) => {
-              setPosts((prev) => prev.map((item) => (item.id === post.id ? post : item)))
-            }}
-            onPostRemoved={(id) => {
-              setPosts((prev) => prev.filter((item) => item.id !== id))
-            }}
-            onAuthCleared={() => {
-              listOwnerRef.current = null
-            }}
-          />
+          <>
+            <CommunityPostListSection
+              posts={posts}
+              authUser={authUser}
+              listOwnerRef={listOwnerRef}
+              focusTarget={focusTarget}
+              onPostUpdated={(post) => {
+                setPosts((prev) => prev.map((item) => (item.id === post.id ? post : item)))
+              }}
+              onPostRemoved={(id) => {
+                setPosts((prev) => prev.filter((item) => item.id !== id))
+              }}
+              onAuthCleared={() => {
+                listOwnerRef.current = null
+              }}
+            />
+            <CommunityListPagination
+              page={listPage}
+              totalPages={listTotalPages}
+              disabled={listLoading}
+              onGoToPage={goToPage}
+            />
+          </>
         )}
       </section>
 
