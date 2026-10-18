@@ -1,10 +1,13 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +18,15 @@ import org.springframework.web.server.ResponseStatusException;
 import com.kimbo.emotion_community_api.dao.CommunityPostRecommendRepository;
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
+import com.kimbo.emotion_community_api.dto.CommunityPostListPageResponse;
 import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+
+import jakarta.persistence.EntityManager;
 
 @Service
 public class CommunityPostService {
@@ -29,16 +35,19 @@ public class CommunityPostService {
 	private final CommunityPostRecommendRepository communityPostRecommendRepository;
 	private final UserRepository userRepository;
 	private final CommunityPostImageService communityPostImageService;
+	private final EntityManager entityManager;
 
 	public CommunityPostService(
 			CommunityPostRepository communityPostRepository,
 			CommunityPostRecommendRepository communityPostRecommendRepository,
 			UserRepository userRepository,
-			CommunityPostImageService communityPostImageService) {
+			CommunityPostImageService communityPostImageService,
+			EntityManager entityManager) {
 		this.communityPostRepository = communityPostRepository;
 		this.communityPostRecommendRepository = communityPostRecommendRepository;
 		this.userRepository = userRepository;
 		this.communityPostImageService = communityPostImageService;
+		this.entityManager = entityManager;
 	}
 
 	@Transactional
@@ -65,23 +74,78 @@ public class CommunityPostService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<CommunityPostResponse> listPublic(Long viewerUserId) {
-		List<CommunityPost> posts = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc();
-		if (posts.isEmpty()) {
-			return List.of();
+	public CommunityPostListPageResponse listPublicByPageNumber(
+			Long viewerUserId,
+			int page,
+			int pageSize,
+			Long focusPostId) {
+		if (pageSize < 1 || pageSize > 50) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
 		}
-		List<Long> postIds = posts.stream().map(CommunityPost::getId).toList();
+		if (page < 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be at least 1");
+		}
+
+		long totalCount = communityPostRepository.count();
+		int totalPages = totalCount == 0 ? 0 : (int) Math.ceil((double) totalCount / pageSize);
+		int resolvedPage = page;
+		if (focusPostId != null) {
+			resolvedPage = resolvePublicPageForPost(focusPostId, pageSize);
+		} else if (totalPages > 0 && resolvedPage > totalPages) {
+			resolvedPage = totalPages;
+		}
+
+		if (totalCount == 0) {
+			return CommunityPostListPageResponse.empty(pageSize);
+		}
+
+		List<CommunityPost> pagePosts = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc(
+				PageRequest.of(resolvedPage - 1, pageSize));
+		return buildNumberedListResponse(viewerUserId, pagePosts, resolvedPage, pageSize, totalCount, totalPages);
+	}
+
+	public int resolvePublicPageForPost(long postId, int pageSize) {
+		if (pageSize < 1 || pageSize > 50) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
+		}
+		CommunityPost anchor = communityPostRepository.findById(postId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		entityManager.refresh(anchor);
+		Instant anchorCreatedAt = cursorForDatabase(anchor.getCreatedAt());
+		long newerCount = communityPostRepository.countNewerThan(anchorCreatedAt, anchor.getId());
+		int rank = Math.toIntExact(newerCount) + 1;
+		return (rank - 1) / pageSize + 1;
+	}
+
+	private CommunityPostListPageResponse buildNumberedListResponse(
+			Long viewerUserId,
+			List<CommunityPost> page,
+			int pageNumber,
+			int pageSize,
+			long totalCount,
+			int totalPages) {
+		if (page.isEmpty()) {
+			return new CommunityPostListPageResponse(
+					List.of(), pageNumber < totalPages, null, pageNumber, pageSize, totalCount, totalPages);
+		}
+		List<Long> postIds = page.stream().map(CommunityPost::getId).toList();
 		Map<Long, Long> countsByPostId = loadRecommendCounts(postIds);
 		Set<Long> recommendedPostIds = viewerUserId == null
 				? Set.of()
 				: communityPostRecommendRepository.findPostIdsRecommendedByUser(viewerUserId, postIds);
-
-		return posts.stream()
+		List<CommunityPostResponse> items = page.stream()
 				.map(post -> toResponse(
 						post,
 						countsByPostId.getOrDefault(post.getId(), 0L),
 						recommendedPostIds.contains(post.getId())))
 				.toList();
+		boolean hasMore = pageNumber < totalPages;
+		return new CommunityPostListPageResponse(
+				items, hasMore, null, pageNumber, pageSize, totalCount, totalPages);
+	}
+
+	private static Instant cursorForDatabase(Instant instant) {
+		return instant.truncatedTo(ChronoUnit.SECONDS);
 	}
 
 	@Transactional
