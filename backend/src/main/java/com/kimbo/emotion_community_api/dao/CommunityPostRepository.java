@@ -83,4 +83,14 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 			WHERE p.id = :id
 			""")
 	Optional<CommunityPost> findByIdWithAuthor(@Param("id") long id);
+
+	@Query("""
+			SELECT COUNT(p)
+			FROM CommunityPost p
+			WHERE p.createdAt > :anchorCreatedAt
+			OR (p.createdAt = :anchorCreatedAt AND p.id > :anchorId)
+			""")
+	long countNewerThan(
+			@Param("anchorCreatedAt") Instant anchorCreatedAt,
+			@Param("anchorId") long anchorId);
 }

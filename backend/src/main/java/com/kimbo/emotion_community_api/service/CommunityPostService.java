@@ -2,7 +2,6 @@ package com.kimbo.emotion_community_api.service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,105 +74,59 @@ public class CommunityPostService {
 	}
 
 	@Transactional(readOnly = true)
-	public CommunityPostListPageResponse listPublicPage(
+	public CommunityPostListPageResponse listPublicByPageNumber(
 			Long viewerUserId,
-			int limit,
-			Instant cursorCreatedAt,
-			Long cursorId) {
-		if (limit < 1 || limit > 50) {
+			int page,
+			int pageSize,
+			Long focusPostId) {
+		if (pageSize < 1 || pageSize > 50) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
 		}
-		if ((cursorCreatedAt == null) != (cursorId == null)) {
-			throw new ResponseStatusException(
-					HttpStatus.BAD_REQUEST, "Cursor createdAt and id must be provided together");
+		if (page < 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be at least 1");
 		}
 
-		List<CommunityPost> fetched;
-		if (cursorCreatedAt == null) {
-			fetched = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc(
-					PageRequest.of(0, limit + 1));
-		} else {
-			Instant cursorCreatedAtDb = resolveCursorCreatedAt(cursorCreatedAt, cursorId);
-			fetched = communityPostRepository.findPageWithAuthorBeforeCursor(
-					cursorCreatedAtDb,
-					cursorId,
-					PageRequest.of(0, limit + 1));
+		long totalCount = communityPostRepository.count();
+		int totalPages = totalCount == 0 ? 0 : (int) Math.ceil((double) totalCount / pageSize);
+		int resolvedPage = page;
+		if (focusPostId != null) {
+			resolvedPage = resolvePublicPageForPost(focusPostId, pageSize);
+		} else if (totalPages > 0 && resolvedPage > totalPages) {
+			resolvedPage = totalPages;
 		}
-		return toPageResponse(viewerUserId, fetched, limit);
+
+		if (totalCount == 0) {
+			return CommunityPostListPageResponse.empty(pageSize);
+		}
+
+		List<CommunityPost> pagePosts = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc(
+				PageRequest.of(resolvedPage - 1, pageSize));
+		return buildNumberedListResponse(viewerUserId, pagePosts, resolvedPage, pageSize, totalCount, totalPages);
 	}
 
-	@Transactional(readOnly = true)
-	public CommunityPostListPageResponse listPublicPageNewer(
-			Long viewerUserId,
-			int limit,
-			Instant newerCursorCreatedAt,
-			long newerCursorId) {
-		if (limit < 1 || limit > 50) {
+	public int resolvePublicPageForPost(long postId, int pageSize) {
+		if (pageSize < 1 || pageSize > 50) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
 		}
-		if (newerCursorCreatedAt == null) {
-			throw new ResponseStatusException(
-					HttpStatus.BAD_REQUEST, "Newer cursor createdAt and id must be provided together");
-		}
-		Instant cursorCreatedAtDb = resolveCursorCreatedAt(newerCursorCreatedAt, newerCursorId);
-		List<CommunityPost> fetched = communityPostRepository.findPageWithAuthorNewerThanCursor(
-				cursorCreatedAtDb,
-				newerCursorId,
-				PageRequest.of(0, limit + 1));
-		boolean hasMoreNewer = fetched.size() > limit;
-		List<CommunityPost> page = hasMoreNewer ? fetched.subList(0, limit) : fetched;
-		return buildListResponse(viewerUserId, page, hasMoreNewer, hasMoreNewer);
-	}
-
-	@Transactional(readOnly = true)
-	public CommunityPostListPageResponse listPublicAround(Long viewerUserId, long postId, int limit) {
-		if (limit < 1 || limit > 50) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
-		}
-		CommunityPost anchor = communityPostRepository.findByIdWithAuthor(postId)
+		CommunityPost anchor = communityPostRepository.findById(postId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		entityManager.refresh(anchor);
 		Instant anchorCreatedAt = cursorForDatabase(anchor.getCreatedAt());
-		int limitNewer = limit / 2;
-		int limitOlder = limit - limitNewer;
-
-		List<CommunityPost> newerFetched = communityPostRepository.findPageWithAuthorNewerThanCursor(
-				anchorCreatedAt,
-				anchor.getId(),
-				PageRequest.of(0, limitNewer + 1));
-		List<CommunityPost> olderFetched = communityPostRepository.findPageWithAuthorFromAnchorInclusive(
-				anchorCreatedAt,
-				anchor.getId(),
-				PageRequest.of(0, limitOlder + 1));
-
-		boolean hasMoreNewer = newerFetched.size() > limitNewer;
-		boolean hasMoreOlder = olderFetched.size() > limitOlder;
-		List<CommunityPost> newerPage = hasMoreNewer
-				? newerFetched.subList(0, limitNewer)
-				: newerFetched;
-		List<CommunityPost> olderPage = hasMoreOlder
-				? olderFetched.subList(0, limitOlder)
-				: olderFetched;
-
-		List<CommunityPost> merged = new ArrayList<>(newerPage.size() + olderPage.size());
-		merged.addAll(newerPage);
-		merged.addAll(olderPage);
-		return buildListResponse(viewerUserId, merged, hasMoreOlder, hasMoreNewer);
+		long newerCount = communityPostRepository.countNewerThan(anchorCreatedAt, anchor.getId());
+		int rank = Math.toIntExact(newerCount) + 1;
+		return (rank - 1) / pageSize + 1;
 	}
 
-	private CommunityPostListPageResponse toPageResponse(Long viewerUserId, List<CommunityPost> fetched, int limit) {
-		boolean hasMore = fetched.size() > limit;
-		List<CommunityPost> page = hasMore ? fetched.subList(0, limit) : fetched;
-		return buildListResponse(viewerUserId, page, hasMore, null);
-	}
-
-	private CommunityPostListPageResponse buildListResponse(
+	private CommunityPostListPageResponse buildNumberedListResponse(
 			Long viewerUserId,
 			List<CommunityPost> page,
-			boolean hasMore,
-			Boolean hasMoreNewer) {
+			int pageNumber,
+			int pageSize,
+			long totalCount,
+			int totalPages) {
 		if (page.isEmpty()) {
-			return new CommunityPostListPageResponse(List.of(), false, hasMoreNewer);
+			return new CommunityPostListPageResponse(
+					List.of(), pageNumber < totalPages, null, pageNumber, pageSize, totalCount, totalPages);
 		}
 		List<Long> postIds = page.stream().map(CommunityPost::getId).toList();
 		Map<Long, Long> countsByPostId = loadRecommendCounts(postIds);
@@ -186,17 +139,9 @@ public class CommunityPostService {
 						countsByPostId.getOrDefault(post.getId(), 0L),
 						recommendedPostIds.contains(post.getId())))
 				.toList();
-		return new CommunityPostListPageResponse(items, hasMore, hasMoreNewer);
-	}
-
-	private Instant resolveCursorCreatedAt(Instant cursorCreatedAt, long cursorId) {
-		if (cursorCreatedAt == null) {
-			return null;
-		}
-		CommunityPost anchor = communityPostRepository.findById(cursorId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid cursor"));
-		entityManager.refresh(anchor);
-		return cursorForDatabase(anchor.getCreatedAt());
+		boolean hasMore = pageNumber < totalPages;
+		return new CommunityPostListPageResponse(
+				items, hasMore, null, pageNumber, pageSize, totalCount, totalPages);
 	}
 
 	private static Instant cursorForDatabase(Instant instant) {
