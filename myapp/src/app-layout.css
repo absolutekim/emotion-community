@@ -1105,6 +1105,62 @@ a.btn {
   padding: 1.15rem 1.05rem;
 }
 
+.community-pagination {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ec-border);
+}
+
+.community-pagination__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.community-pagination__pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.community-pagination__page,
+.community-pagination__nav {
+  min-width: 2.25rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: var(--ec-radius-sm, 6px);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface, #fff);
+  color: inherit;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.community-pagination__page--current {
+  font-weight: 600;
+  border-color: var(--ec-primary, #3b6cf4);
+  background: color-mix(in srgb, var(--ec-primary, #3b6cf4) 12%, transparent);
+}
+
+.community-pagination__page:disabled,
+.community-pagination__nav:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.community-pagination__ellipsis {
+  padding: 0 0.15rem;
+  color: var(--ec-muted, #6b7280);
+  user-select: none;
+}
+
 .page-community .post-item {
   padding: 1.35rem 0;
   border-top: 1px solid var(--ec-border);
