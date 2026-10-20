@@ -50,6 +50,11 @@ public class CommunityPostController {
 				optionalCurrentUserId().orElse(null), page, limit, focusPostId);
 	}
 
+	@GetMapping("/{id}")
+	public CommunityPostResponse get(@PathVariable long id) {
+		return communityPostService.getPublic(optionalCurrentUserId().orElse(null), id);
+	}
+
 	@PostMapping
 	public ResponseEntity<CommunityPostResponse> create(
 			@Valid @RequestBody CreateCommunityPostRequest request,

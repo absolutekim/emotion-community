@@ -1,0 +1,112 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  fetchCommunityPostById,
+  type CommunityPostResponse,
+} from './api/community.ts'
+import {
+  parseCommunityCommentFocus,
+  parseCommunityReturnPage,
+  type CommunityFocusTarget,
+} from './communityFocus.ts'
+import CommunityPostListSection from './CommunityPostListSection.tsx'
+import type { UserResponse } from './api/auth.ts'
+
+type CommunityPostDetailPageProps = {
+  authUser: UserResponse | null
+}
+
+export default function CommunityPostDetailPage({ authUser }: CommunityPostDetailPageProps) {
+  const { postId: postIdParam } = useParams()
+  const postId = Number(postIdParam)
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+
+  const returnPage = useMemo(() => parseCommunityReturnPage(searchParams), [searchParams])
+  const listHref = `/community?page=${returnPage}`
+
+  const focusTarget = useMemo((): CommunityFocusTarget | null => {
+    if (!Number.isFinite(postId) || postId <= 0) {
+      return null
+    }
+    const commentId = parseCommunityCommentFocus(searchParams)
+    const target: CommunityFocusTarget = { postId }
+    if (commentId !== undefined) {
+      target.commentId = commentId
+    }
+    return target
+  }, [postId, searchParams])
+
+  const [post, setPost] = useState<CommunityPostResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const loadRevisionRef = useRef(0)
+  const listOwnerRef = useRef<number | null>(null)
+
+  const loadPost = useCallback(async () => {
+    if (!Number.isFinite(postId) || postId <= 0) {
+      setLoading(false)
+      setError('글을 찾을 수 없습니다.')
+      return
+    }
+    const revision = ++loadRevisionRef.current
+    setLoading(true)
+    setError(null)
+    const result = await fetchCommunityPostById(postId)
+    if (revision !== loadRevisionRef.current) {
+      return
+    }
+    setLoading(false)
+    if (!result.ok) {
+      setPost(null)
+      setError(result.status === 404 ? '글을 찾을 수 없습니다.' : '글을 불러올 수 없습니다.')
+      return
+    }
+    setPost(result.data)
+  }, [postId])
+
+  useEffect(() => {
+    void loadPost()
+  }, [loadPost])
+
+  useEffect(() => {
+    listOwnerRef.current = authUser?.id ?? null
+  }, [authUser?.id])
+
+  return (
+    <main className="app-main-inner page-community">
+      <div className="btn-row btn-row--start community-detail-nav">
+        <Link to={listHref} className="btn btn-secondary btn--compact">
+          목록
+        </Link>
+      </div>
+      <h1 className="page-title">커뮤니티</h1>
+
+      <section className="card community-feed">
+        {loading && <p className="status-muted">글을 불러오는 중…</p>}
+        {error && (
+          <p className="alert alert--error" role="alert">
+            {error}
+          </p>
+        )}
+        {!loading && !error && post && (
+          <CommunityPostListSection
+            posts={[post]}
+            authUser={authUser}
+            listOwnerRef={listOwnerRef}
+            focusTarget={focusTarget}
+            onPostUpdated={(updated) => {
+              setPost(updated)
+            }}
+            onPostRemoved={() => {
+              navigate(listHref, { replace: true })
+            }}
+            onAuthCleared={() => {
+              listOwnerRef.current = null
+            }}
+          />
+        )}
+      </section>
+    </main>
+  )
+}
