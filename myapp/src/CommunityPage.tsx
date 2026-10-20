@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { parseCommunityFocusSearchParams } from './communityFocus.ts'
 import { COMMUNITY_PAGE_SIZE, parseCommunityPageParam } from './communityListPagination.ts'
 import {
@@ -9,10 +9,9 @@ import {
   fetchCommunityPostsPage,
   requestCommunityPostImageUpload,
   uploadCommunityPostImageToS3,
-  type CommunityPostResponse,
+  type CommunityPostSummaryResponse,
 } from './api/community.ts'
 import { communityImageUploadUserMessage } from './communityImageUpload.ts'
-import CommunityPostListSection from './CommunityPostListSection.tsx'
 import CommunityListPagination from './CommunityListPagination.tsx'
 import type { UserResponse } from './api/auth.ts'
 
@@ -22,13 +21,26 @@ type CommunityPageProps = {
 
 export default function CommunityPage({ authUser }: CommunityPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const focusTarget = useMemo(
     () => parseCommunityFocusSearchParams(searchParams),
     [searchParams],
   )
   const pageFromUrl = useMemo(() => parseCommunityPageParam(searchParams), [searchParams])
 
-  const [posts, setPosts] = useState<CommunityPostResponse[]>([])
+  useEffect(() => {
+    if (focusTarget === null) {
+      return
+    }
+    const params = new URLSearchParams()
+    if (focusTarget.commentId !== undefined) {
+      params.set('comment', String(focusTarget.commentId))
+    }
+    const query = params.toString()
+    navigate(`/community/posts/${focusTarget.postId}${query ? `?${query}` : ''}`, { replace: true })
+  }, [focusTarget, navigate])
+
+  const [posts, setPosts] = useState<CommunityPostSummaryResponse[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listPage, setListPage] = useState(1)
   const [listTotalPages, setListTotalPages] = useState(0)
@@ -47,16 +59,17 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   const listOwnerRef = useRef<number | null>(null)
 
   const loadListPage = useCallback(async () => {
+    if (focusTarget !== null) {
+      return
+    }
     const revision = listRevisionRef.current
     setListLoading(true)
     setListError(null)
     setPosts([])
 
-    const useFocus = focusTarget != null
     const result = await fetchCommunityPostsPage({
       page: pageFromUrl,
       limit: COMMUNITY_PAGE_SIZE,
-      focusPostId: useFocus ? focusTarget.postId : undefined,
     })
     if (revision !== listRevisionRef.current) {
       return
@@ -71,18 +84,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     setPosts(result.data.items)
     setListPage(result.data.page)
     setListTotalPages(result.data.totalPages)
-
-    if (useFocus && result.data.page !== pageFromUrl) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          next.set('page', String(result.data.page))
-          return next
-        },
-        { replace: true },
-      )
-    }
-  }, [focusTarget, pageFromUrl, setSearchParams])
+  }, [focusTarget, pageFromUrl])
 
   useEffect(() => {
     listRevisionRef.current += 1
@@ -211,19 +213,31 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
       return
     }
 
-    if (focusTarget === null && listPage === 1) {
+    if (listPage === 1) {
+      const summary: CommunityPostSummaryResponse = {
+        id: result.data.id,
+        title: result.data.title,
+      }
       setPosts((prev) => {
-        if (prev.some((post) => post.id === result.data.id)) {
+        if (prev.some((post) => post.id === summary.id)) {
           return prev
         }
-        return [result.data, ...prev].slice(0, COMMUNITY_PAGE_SIZE)
+        return [summary, ...prev].slice(0, COMMUNITY_PAGE_SIZE)
       })
-    } else if (focusTarget === null && listPage !== 1) {
+    } else {
       setSearchParams({ page: '1' })
     }
     setTitle('')
     setBody('')
     clearPendingImage()
+  }
+
+  if (focusTarget !== null) {
+    return (
+      <main className="app-main-inner page-community">
+        <p className="status-muted">글로 이동하는 중…</p>
+      </main>
+    )
   }
 
   return (
@@ -243,21 +257,18 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
         )}
         {!listLoading && !listError && posts.length > 0 && (
           <>
-            <CommunityPostListSection
-              posts={posts}
-              authUser={authUser}
-              listOwnerRef={listOwnerRef}
-              focusTarget={focusTarget}
-              onPostUpdated={(post) => {
-                setPosts((prev) => prev.map((item) => (item.id === post.id ? post : item)))
-              }}
-              onPostRemoved={(id) => {
-                setPosts((prev) => prev.filter((item) => item.id !== id))
-              }}
-              onAuthCleared={() => {
-                listOwnerRef.current = null
-              }}
-            />
+            <ul className="community-title-list">
+              {posts.map((post) => (
+                <li key={post.id} className="community-title-list__item">
+                  <Link
+                    to={`/community/posts/${post.id}?returnPage=${listPage}`}
+                    className="community-title-list__link"
+                  >
+                    {post.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
             <CommunityListPagination
               page={listPage}
               totalPages={listTotalPages}
