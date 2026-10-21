@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type MutableRefObject } from 'react'
 import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
+import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
 
 type DiaryListSectionProps = {
   diaries: DiaryResponse[]
@@ -155,6 +156,7 @@ export default function DiaryListSection({
                     setEditError(null)
                   }}
                   rows={6}
+                  maxLength={DIARY_CONTENT_MAX_CHARS}
                   disabled={editSaving}
                 />
                 {editError && (

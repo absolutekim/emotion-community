@@ -25,6 +25,7 @@ import com.kimbo.emotion_community_api.dto.UpdateDiaryRequest;
 import com.kimbo.emotion_community_api.entity.Diary;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableException;
+import com.kimbo.emotion_community_api.support.DiaryContentValidator;
 import com.kimbo.emotion_community_api.support.DiaryLocalDates;
 
 import jakarta.servlet.http.HttpSession;
@@ -37,26 +38,27 @@ public class DiaryService {
 	private final EmotionInferenceService emotionInferenceService;
 	private final EmotionPreviewSessionCache previewSessionCache;
 	private final EntityManager entityManager;
+	private final DiaryContentValidator diaryContentValidator;
 
 	public DiaryService(
 			DiaryRepository diaryRepository,
 			UserRepository userRepository,
 			EmotionInferenceService emotionInferenceService,
 			EmotionPreviewSessionCache previewSessionCache,
-			EntityManager entityManager) {
+			EntityManager entityManager,
+			DiaryContentValidator diaryContentValidator) {
 		this.diaryRepository = diaryRepository;
 		this.userRepository = userRepository;
 		this.emotionInferenceService = emotionInferenceService;
 		this.previewSessionCache = previewSessionCache;
 		this.entityManager = entityManager;
+		this.diaryContentValidator = diaryContentValidator;
 	}
 
 	@Transactional
 	public DiaryResponse create(long userId, CreateDiaryRequest request, HttpSession session) {
 		String content = request.content() == null ? "" : request.content().trim();
-		if (content.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Content must not be blank");
-		}
+		diaryContentValidator.validateTrimmedContent(content);
 
 		String emotion = resolveEmotionForCreate(userId, content, session);
 
@@ -167,9 +169,7 @@ public class DiaryService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
 		String content = request.content() == null ? "" : request.content().trim();
-		if (content.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Content must not be blank");
-		}
+		diaryContentValidator.validateTrimmedContent(content);
 
 		AnalyzeEmotionResponse analyzed;
 		try {
