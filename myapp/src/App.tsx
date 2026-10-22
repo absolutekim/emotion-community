@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
 import AuthSection from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
+import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
 import DiaryPage from './DiaryPage.tsx'
 import HomePage from './HomePage.tsx'
 import type { UserResponse } from './api/auth.ts'
@@ -73,6 +74,10 @@ export default function App() {
               }
             />
             <Route path="/community" element={<CommunityPage authUser={authUser} />} />
+            <Route
+              path="/community/posts/:postId"
+              element={<CommunityPostDetailPage authUser={authUser} />}
+            />
           </Routes>
         </div>
       </div>

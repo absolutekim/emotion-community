@@ -3,7 +3,7 @@ package com.kimbo.emotion_community_api.dto;
 import java.util.List;
 
 public record CommunityPostListPageResponse(
-		List<CommunityPostResponse> items,
+		List<CommunityPostSummaryResponse> items,
 		boolean hasMore,
 		Boolean hasMoreNewer,
 		int page,
@@ -11,7 +11,7 @@ public record CommunityPostListPageResponse(
 		long totalCount,
 		int totalPages) {
 
-	public CommunityPostListPageResponse(List<CommunityPostResponse> items, boolean hasMore) {
+	public CommunityPostListPageResponse(List<CommunityPostSummaryResponse> items, boolean hasMore) {
 		this(items, hasMore, null, 1, items.size(), items.size(), items.isEmpty() ? 0 : 1);
 	}
 
