@@ -20,6 +20,7 @@ import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CommunityPostListPageResponse;
 import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
+import com.kimbo.emotion_community_api.dto.CommunityPostSummaryResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
@@ -101,7 +102,17 @@ public class CommunityPostService {
 
 		List<CommunityPost> pagePosts = communityPostRepository.findAllWithAuthorByOrderByCreatedAtDescIdDesc(
 				PageRequest.of(resolvedPage - 1, pageSize));
-		return buildNumberedListResponse(viewerUserId, pagePosts, resolvedPage, pageSize, totalCount, totalPages);
+		return buildNumberedListResponse(pagePosts, resolvedPage, pageSize, totalCount, totalPages);
+	}
+
+	@Transactional(readOnly = true)
+	public CommunityPostResponse getPublic(Long viewerUserId, long postId) {
+		CommunityPost post = communityPostRepository.findByIdWithAuthor(postId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		long recommendCount = recommendCountForPost(post.getId());
+		boolean recommendedByMe = viewerUserId != null
+				&& communityPostRecommendRepository.existsByPost_IdAndUser_Id(post.getId(), viewerUserId);
+		return toResponse(post, recommendCount, recommendedByMe);
 	}
 
 	public int resolvePublicPageForPost(long postId, int pageSize) {
@@ -118,7 +129,6 @@ public class CommunityPostService {
 	}
 
 	private CommunityPostListPageResponse buildNumberedListResponse(
-			Long viewerUserId,
 			List<CommunityPost> page,
 			int pageNumber,
 			int pageSize,
@@ -128,16 +138,8 @@ public class CommunityPostService {
 			return new CommunityPostListPageResponse(
 					List.of(), pageNumber < totalPages, null, pageNumber, pageSize, totalCount, totalPages);
 		}
-		List<Long> postIds = page.stream().map(CommunityPost::getId).toList();
-		Map<Long, Long> countsByPostId = loadRecommendCounts(postIds);
-		Set<Long> recommendedPostIds = viewerUserId == null
-				? Set.of()
-				: communityPostRecommendRepository.findPostIdsRecommendedByUser(viewerUserId, postIds);
-		List<CommunityPostResponse> items = page.stream()
-				.map(post -> toResponse(
-						post,
-						countsByPostId.getOrDefault(post.getId(), 0L),
-						recommendedPostIds.contains(post.getId())))
+		List<CommunityPostSummaryResponse> items = page.stream()
+				.map(post -> new CommunityPostSummaryResponse(post.getId(), post.getTitle()))
 				.toList();
 		boolean hasMore = pageNumber < totalPages;
 		return new CommunityPostListPageResponse(
