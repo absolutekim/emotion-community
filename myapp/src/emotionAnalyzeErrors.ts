@@ -17,6 +17,13 @@ export function messageForAnalyzeHttpError(status: number, bodyMessage: string |
   return '감정 분석에 실패했습니다. 다시 시도해 주세요.'
 }
 
+export function messageForDiaryContentRejection(apiMessage: string | null): string | null {
+  if (apiMessage?.includes('maximum length')) {
+    return `일기 본문은 최대 ${DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.`
+  }
+  return null
+}
+
 export async function readApiErrorMessage(response: Response): Promise<string | null> {
   try {
     const data: unknown = await response.json()
