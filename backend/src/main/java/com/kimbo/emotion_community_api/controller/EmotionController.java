@@ -14,6 +14,7 @@ import com.kimbo.emotion_community_api.exception.EmotionInferenceUnavailableExce
 import com.kimbo.emotion_community_api.security.AppUserDetails;
 import com.kimbo.emotion_community_api.service.EmotionInferenceService;
 import com.kimbo.emotion_community_api.service.EmotionPreviewSessionCache;
+import com.kimbo.emotion_community_api.support.EmotionAnalyzeAccessGuard;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -24,12 +25,15 @@ public class EmotionController {
 
 	private final EmotionInferenceService emotionInferenceService;
 	private final EmotionPreviewSessionCache previewSessionCache;
+	private final EmotionAnalyzeAccessGuard analyzeAccessGuard;
 
 	public EmotionController(
 			EmotionInferenceService emotionInferenceService,
-			EmotionPreviewSessionCache previewSessionCache) {
+			EmotionPreviewSessionCache previewSessionCache,
+			EmotionAnalyzeAccessGuard analyzeAccessGuard) {
 		this.emotionInferenceService = emotionInferenceService;
 		this.previewSessionCache = previewSessionCache;
+		this.analyzeAccessGuard = analyzeAccessGuard;
 	}
 
 	@PostMapping("/analyze")
@@ -37,6 +41,7 @@ public class EmotionController {
 			@Valid @RequestBody AnalyzeEmotionRequest request,
 			HttpServletRequest httpRequest) {
 		String trimmed = request.content().trim();
+		analyzeAccessGuard.checkBeforeInference(trimmed, httpRequest);
 		AnalyzeEmotionResponse response;
 		try {
 			response = emotionInferenceService.analyze(trimmed);

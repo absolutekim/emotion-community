@@ -10,6 +10,8 @@ import {
   shouldDropStaleAnalyzeResult,
   shouldResetComposerOnUserSwitch,
 } from './diaryComposerAuthBoundary.ts'
+import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
+import { messageForAnalyzeHttpError, readApiErrorMessage } from './emotionAnalyzeErrors.ts'
 
 type DiaryPageProps = {
   authUser: UserResponse | null
@@ -140,8 +142,9 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
 
   const trimmed = content.trim()
   const busy = loading || saving
-  const canAnalyze = trimmed.length > 0 && !busy
-  const canSave = trimmed.length > 0 && !busy && authUser !== null
+  const withinMaxLength = trimmed.length <= DIARY_CONTENT_MAX_CHARS
+  const canAnalyze = trimmed.length > 0 && withinMaxLength && !busy
+  const canSave = trimmed.length > 0 && withinMaxLength && !busy && authUser !== null
 
   function handleContentChange(event: ChangeEvent<HTMLTextAreaElement>) {
     setContent(event.target.value)
@@ -186,11 +189,9 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
       }
 
       if (!response.ok) {
-        if (response.status === 503) {
-          setError('감정 분석 서버를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.')
-        } else {
-          setError('감정 분석에 실패했습니다. 다시 시도해 주세요.')
-        }
+        const apiMessage = await readApiErrorMessage(response)
+        const retryAfter = response.headers.get('Retry-After')
+        setError(messageForAnalyzeHttpError(response.status, apiMessage, retryAfter))
         return
       }
 
@@ -281,8 +282,13 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
             value={content}
             onChange={handleContentChange}
             rows={8}
+            maxLength={DIARY_CONTENT_MAX_CHARS}
             placeholder="오늘 있었던 일을 편하게 적어 보세요."
+            aria-describedby="diary-content-limit"
           />
+          <p id="diary-content-limit" className="status-muted composer-hint">
+            본문은 최대 {DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.
+          </p>
           {resultVisible && emotion && (
             <p className="emotion-result emotion-result--preview" aria-live="polite">
               <span className="emotion-result__label">대표 감정</span>
