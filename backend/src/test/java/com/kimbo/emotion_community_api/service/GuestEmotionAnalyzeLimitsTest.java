@@ -129,7 +129,7 @@ class GuestEmotionAnalyzeLimitsTest {
 				new AppUserDetails(user).getAuthorities());
 		SecurityContextHolder.getContext().setAuthentication(authentication);
 
-		String content = "logged-in-flow-" + UUID.randomUUID();
+		String content = "flow-" + UUID.randomUUID().toString().substring(0, 15);
 		for (int i = 0; i < 5; i++) {
 			var request = new MockHttpServletRequest();
 			request.setSession(session);
