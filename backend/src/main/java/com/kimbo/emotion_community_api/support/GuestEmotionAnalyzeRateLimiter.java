@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.kimbo.emotion_community_api.config.GuestEmotionAnalyzeRateLimitProperties;
@@ -18,11 +19,12 @@ public class GuestEmotionAnalyzeRateLimiter {
 	private final Clock clock;
 	private final ConcurrentHashMap<String, Deque<Long>> timestampsByClient = new ConcurrentHashMap<>();
 
+	@Autowired
 	public GuestEmotionAnalyzeRateLimiter(GuestEmotionAnalyzeRateLimitProperties properties) {
 		this(properties, Clock.systemUTC());
 	}
 
-	public GuestEmotionAnalyzeRateLimiter(GuestEmotionAnalyzeRateLimitProperties properties, Clock clock) {
+	GuestEmotionAnalyzeRateLimiter(GuestEmotionAnalyzeRateLimitProperties properties, Clock clock) {
 		this.properties = properties;
 		this.clock = clock;
 	}
