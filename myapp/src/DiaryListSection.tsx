@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type MutableRefObject } from 'react'
 import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
+import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
 
 type DiaryListSectionProps = {
   diaries: DiaryResponse[]
@@ -56,6 +57,10 @@ export default function DiaryListSection({
     const trimmed = editContent.trim()
     if (!trimmed) {
       setEditError('일기 내용을 입력해 주세요.')
+      return
+    }
+    if (trimmed.length > DIARY_CONTENT_MAX_CHARS) {
+      setEditError(`일기 본문은 최대 ${DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.`)
       return
     }
 
@@ -130,7 +135,12 @@ export default function DiaryListSection({
         <p className="empty-state">저장된 일기가 없습니다.</p>
       )}
       <ul className="diary-list">
-        {diaries.map((entry) => (
+        {diaries.map((entry) => {
+          const editingThis = editingId === entry.id
+          const editTrimmed = editingThis ? editContent.trim() : ''
+          const editOverLimit = editingThis && editTrimmed.length > DIARY_CONTENT_MAX_CHARS
+
+          return (
           <li key={entry.id} className="diary-item">
             <div className="item-meta">
               {editingId === entry.id ? (
@@ -155,8 +165,15 @@ export default function DiaryListSection({
                     setEditError(null)
                   }}
                   rows={6}
+                  maxLength={editOverLimit ? undefined : DIARY_CONTENT_MAX_CHARS}
+                  aria-describedby={editOverLimit ? `edit-limit-${entry.id}` : undefined}
                   disabled={editSaving}
                 />
+                {editOverLimit && (
+                  <p id={`edit-limit-${entry.id}`} className="alert alert--error" role="alert">
+                    본문이 {DIARY_CONTENT_MAX_CHARS}자를 넘습니다. 저장하려면 {DIARY_CONTENT_MAX_CHARS}자 이하로 줄여 주세요.
+                  </p>
+                )}
                 {editError && (
                   <p className="alert alert--error" role="alert">
                     {editError}
@@ -167,7 +184,7 @@ export default function DiaryListSection({
                     type="button"
                     className="btn btn-primary"
                     onClick={() => void handleEditSave(entry.id)}
-                    disabled={editSaving || editContent.trim().length === 0}
+                    disabled={editSaving || editTrimmed.length === 0 || editOverLimit}
                   >
                     {editSaving ? '저장 중…' : '저장'}
                   </button>
@@ -200,7 +217,7 @@ export default function DiaryListSection({
               </>
             )}
           </li>
-        ))}
+        )})}
       </ul>
       {listHasMore && (
         <div className="btn-row btn-row--start diary-list__more">
