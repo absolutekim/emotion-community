@@ -14,14 +14,16 @@ export default function EmotionAnimatedResultCard({ emotionStored, playToken }: 
 
   return (
     <div
-      className="emotion-motion-card emotion-result emotion-result--stacked"
+      className="emotion-motion-card emotion-result emotion-result--stacked emotion-result--saved"
       role="status"
       aria-live="polite"
+      data-emotion={emotionStored}
       data-motion-play-token={playToken}
       data-motion-profile={display.motion}
     >
-      <p className="emotion-result__label">대표 감정</p>
-      <div className="emotion-motion-card__stage">
+      <p className="emotion-result__saved-lead">대표 감정</p>
+      <p className="emotion-motion-card__name emotion-motion-card__name--hero">{display.name}</p>
+      <div className="emotion-motion-card__stage emotion-motion-card__stage--compact">
         {reduceMotion ? (
           <motion.span
             key={playToken}
@@ -41,7 +43,6 @@ export default function EmotionAnimatedResultCard({ emotionStored, playToken }: 
           />
         )}
       </div>
-      <p className="emotion-motion-card__name">{display.name}</p>
     </div>
   )
 }

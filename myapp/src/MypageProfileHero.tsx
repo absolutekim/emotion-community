@@ -111,39 +111,41 @@ export default function MypageProfileHero({
               </span>
             )}
           </div>
-          <h1 className="mypage-profile-hero__name">{displayName(authUser)}</h1>
-          <div className="mypage-profile-hero__emotion">
-            {todayEmotionError ? (
-              <span className="mypage-profile-hero__emotion-error">
-                <span className="alert alert--error" role="alert">
-                  {todayEmotionError}
+          <div className="mypage-profile-hero__meta">
+            <h1 className="mypage-profile-hero__name">{displayName(authUser)}</h1>
+            <div className="mypage-profile-hero__emotion">
+              {todayEmotionError ? (
+                <span className="mypage-profile-hero__emotion-error">
+                  <span className="alert alert--error" role="alert">
+                    {todayEmotionError}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn--compact"
+                    disabled={todayEmotionLoading}
+                    onClick={() => void loadTodayEmotion()}
+                  >
+                    다시 시도
+                  </button>
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn--compact"
-                  disabled={todayEmotionLoading}
-                  onClick={() => void loadTodayEmotion()}
-                >
-                  다시 시도
-                </button>
-              </span>
-            ) : !authUser.todayEmotionPublic ? null : todayEmotionLoading ? (
-              <span className="status-muted">오늘의 감정 불러오는 중…</span>
-            ) : (
-              <AuthorTodayEmotionLine authorTodayEmotion={selfTodayEmotion} />
-            )}
+              ) : !authUser.todayEmotionPublic ? null : todayEmotionLoading ? (
+                <span className="status-muted">오늘의 감정 불러오는 중…</span>
+              ) : (
+                <AuthorTodayEmotionLine authorTodayEmotion={selfTodayEmotion} />
+              )}
+            </div>
           </div>
           <div className="mypage-profile-hero__actions">
             <button
               type="button"
-              className="btn btn-secondary btn--compact"
+              className="btn btn-ghost btn--compact btn--subtle"
               onClick={() => setEditOpen(true)}
             >
               프로필 편집
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn--compact"
+              className="btn btn-ghost btn--compact btn--subtle"
               onClick={() => setAccountOpen(true)}
             >
               계정 설정
