@@ -1,4 +1,5 @@
 import { diaryDisplayTimeZone } from '../diaryDate.ts'
+import { messageForDiaryContentRejection } from '../emotionAnalyzeErrors.ts'
 import { fetchCsrf, type UserResponse } from './auth.ts'
 
 export type DiaryResponse = {
@@ -112,7 +113,12 @@ export async function createDiary(content: string): Promise<CreateDiaryResult> {
       }
     }
     if (response.status === 400) {
-      return { ok: false, status: 400, message: '일기 내용을 입력해 주세요.' }
+      const lengthHint = messageForDiaryContentRejection(message)
+      return {
+        ok: false,
+        status: 400,
+        message: lengthHint ?? message ?? '일기 내용을 입력해 주세요.',
+      }
     }
     return { ok: false, status: response.status, message: message ?? '일기 저장에 실패했습니다.' }
   } catch {
@@ -173,7 +179,12 @@ export async function updateDiary(id: number, content: string): Promise<UpdateDi
       }
     }
     if (response.status === 400) {
-      return { ok: false, status: 400, message: '일기 내용을 입력해 주세요.' }
+      const lengthHint = messageForDiaryContentRejection(message)
+      return {
+        ok: false,
+        status: 400,
+        message: lengthHint ?? message ?? '일기 내용을 입력해 주세요.',
+      }
     }
     if (response.status === 404) {
       return { ok: false, status: 404, message: '일기를 찾을 수 없습니다.' }
