@@ -85,9 +85,11 @@ python api_server.py
 | 환경 변수 | 설정 키 | 기본·예시 |
 |-----------|---------|-----------|
 | `DB_URL` | `spring.datasource.url` | `jdbc:mysql://localhost:3306/emotion_community` |
-| `DB_USERNAME` | `spring.datasource.username` | `<your-mysql-user>` |
-| `DB_PASSWORD` | `spring.datasource.password` | `<your-mysql-password>` |
+| `DB_USERNAME` | `spring.datasource.username` | `<your-mysql-user>` (기본값 `emotion_kim`) |
+| `DB_PASSWORD` | `spring.datasource.password` | **필수** — properties에 기본값 없음 |
 | `EMOTION_INFERENCE_URL` | `emotion.inference.base-url` | `http://127.0.0.1:8000` |
+
+`DB_PASSWORD`를 설정하지 않으면 Spring 기동이 즉시 실패하며, 메시지에 필요한 환경 변수 이름만 안내합니다(비밀번호 값은 출력하지 않음).
 
 ```powershell
 $env:DB_URL = 'jdbc:mysql://localhost:3306/emotion_community'
@@ -96,6 +98,8 @@ $env:DB_PASSWORD = '<your-mysql-password>'
 Set-Location .\backend
 .\mvnw.cmd spring-boot:run
 ```
+
+백엔드 단위·통합 테스트(`.\mvnw.cmd test`)는 **개발 DB가 아니라** `TEST_DB_*`로만 연결합니다 — [test-mysql-windows.md](backend/docs/test-mysql-windows.md).
 
 기본 프로필: **인메모리 HttpSession** (Redis 불필요).
 
