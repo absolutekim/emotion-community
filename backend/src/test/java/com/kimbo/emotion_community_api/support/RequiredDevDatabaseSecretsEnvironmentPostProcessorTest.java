@@ -6,14 +6,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
 class RequiredDevDatabaseSecretsEnvironmentPostProcessorTest {
 
-	private final RequiredDevDatabaseSecretsEnvironmentPostProcessor processor =
-			new RequiredDevDatabaseSecretsEnvironmentPostProcessor();
+	@Test
+	void serverMainGuardFailsWhenProcessEnvMissingPassword() {
+		assertThatThrownBy(DevDatabasePasswordGuard::requireForServerProcessStartup)
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("DB_PASSWORD")
+				.hasMessageContaining("TEST_DB_PASSWORD");
+	}
 
 	@Test
 	void skipsWhenDatasourceTargetsTestDatabase() {
@@ -21,7 +25,7 @@ class RequiredDevDatabaseSecretsEnvironmentPostProcessorTest {
 		env.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
 				"spring.datasource.url", "jdbc:mysql://localhost:3306/emotion_community_test")));
 
-		assertThatCode(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+		assertThatCode(() -> DevDatabasePasswordGuard.requireForDevDatasource(env))
 				.doesNotThrowAnyException();
 	}
 
@@ -31,7 +35,7 @@ class RequiredDevDatabaseSecretsEnvironmentPostProcessorTest {
 		env.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
 				"spring.datasource.url", "jdbc:mysql://localhost:3306/emotion_community")));
 
-		assertThatThrownBy(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+		assertThatThrownBy(() -> DevDatabasePasswordGuard.requireForDevDatasource(env))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("DB_PASSWORD")
 				.hasMessageContaining("TEST_DB_PASSWORD");
@@ -44,7 +48,7 @@ class RequiredDevDatabaseSecretsEnvironmentPostProcessorTest {
 				"spring.datasource.url", "jdbc:mysql://localhost:3306/emotion_community",
 				"DB_PASSWORD", "secret-not-logged")));
 
-		assertThatCode(() -> processor.postProcessEnvironment(env, new SpringApplication()))
+		assertThatCode(() -> DevDatabasePasswordGuard.requireForDevDatasource(env))
 				.doesNotThrowAnyException();
 	}
 }
