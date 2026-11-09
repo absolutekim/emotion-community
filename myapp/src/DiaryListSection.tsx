@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type MutableRefObject } from 'react'
 import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
 import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
+import EmotionStaticDisplay from './EmotionStaticDisplay.tsx'
 
 type DiaryListSectionProps = {
   diaries: DiaryResponse[]
@@ -146,7 +147,9 @@ export default function DiaryListSection({
               {editingId === entry.id ? (
                 <span className="emotion-badge">편집 중</span>
               ) : (
-                <span className="emotion-badge">{entry.emotion}</span>
+                <span className="emotion-badge">
+                  <EmotionStaticDisplay emotionStored={entry.emotion} />
+                </span>
               )}
               <time className="item-date" dateTime={entry.createdAt}>
                 {formatCreatedAt(entry.createdAt)}
