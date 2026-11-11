@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import { fetchDiaryCalendarMonth, type DiaryResponse } from './api/diaries.ts'
 import { diaryDisplayTimeZone, diaryLocalDateKey } from './diaryDate.ts'
+import EmotionStaticDisplay from './EmotionStaticDisplay.tsx'
+import { formatEmotionLabel } from './emotionCatalog.ts'
 
 type DiaryEmotionCalendarProps = {
   userId: number
@@ -240,7 +242,7 @@ function EmotionCalendarGrid(props: {
             aria-pressed={selected}
             aria-label={
               entries.length > 0
-                ? `${props.month}월 ${day}일, 일기 ${entries.length}건, ${emotions.join(', ')}`
+                ? `${props.month}월 ${day}일, 일기 ${entries.length}건, ${emotions.map(formatEmotionLabel).join(', ')}`
                 : `${props.month}월 ${day}일, 일기 없음`
             }
             onClick={() => props.onSelect(key)}
@@ -249,7 +251,13 @@ function EmotionCalendarGrid(props: {
             {entries.length > 0 && (
               <span className="emotion-calendar__day-meta">
                 <span className="emotion-calendar__day-count">{entries.length}건</span>
-                <span className="emotion-calendar__day-emotions">{emotions.join(' · ')}</span>
+                <span className="emotion-calendar__day-emotions">
+                  {emotions.map((e) => (
+                    <span key={e} className="emotion-calendar__day-emotion-chip">
+                      {formatEmotionLabel(e)}
+                    </span>
+                  ))}
+                </span>
               </span>
             )}
           </button>
@@ -286,7 +294,10 @@ function DayDetailPanel(props: {
           {props.entries.map((entry) => (
             <li key={entry.id} className="emotion-calendar__detail-item">
               <p className="emotion-calendar__detail-emotion">
-                대표 감정: <strong>{entry.emotion}</strong>
+                대표 감정:{' '}
+                <strong>
+                  <EmotionStaticDisplay emotionStored={entry.emotion} />
+                </strong>
               </p>
               <p className="emotion-calendar__detail-body">{entry.content}</p>
             </li>
