@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { consumeAuthReturnTo, OPEN_LOGIN_EVENT } from './authReturnNavigation.ts'
 import {
   fetchMe,
   login,
@@ -28,6 +30,7 @@ function headerUserLabel(user: UserResponse): string {
 }
 
 export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }: AuthSectionProps) {
+  const navigate = useNavigate()
   const [session, setSession] = useState<AuthSessionState>({ kind: 'loading' })
   const [formView, setFormView] = useState<AuthFormView>('none')
 
@@ -55,6 +58,12 @@ export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }:
   useEffect(() => {
     void loadSession()
   }, [loadSession])
+
+  useEffect(() => {
+    const onOpenLogin = () => openLogin()
+    window.addEventListener(OPEN_LOGIN_EVENT, onOpenLogin)
+    return () => window.removeEventListener(OPEN_LOGIN_EVENT, onOpenLogin)
+  }, [])
 
   useEffect(() => {
     if (session.kind === 'authenticated') {
@@ -176,6 +185,10 @@ export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }:
       setPassword('')
       setFormError(null)
       setFormNotice(null)
+      const returnTo = consumeAuthReturnTo()
+      if (returnTo) {
+        navigate(returnTo)
+      }
       return
     }
 

@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import {
+  abandonCommunityPostImageUpload,
+  COMMUNITY_POST_IMAGE_MAX_BYTES,
+  createCommunityPost,
+  requestCommunityPostImageUpload,
+  uploadCommunityPostImageToS3,
+  type CommunityPostResponse,
+} from './api/community.ts'
+import { communityImageUploadUserMessage } from './communityImageUpload.ts'
+
+type Props = {
+  disabled?: boolean
+  onCancel: () => void
+  onSuccess: (post: CommunityPostResponse) => void
+}
+
+export default function CommunityPostComposeForm({ disabled, onCancel, onSuccess }: Props) {
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+  const [pendingUploadId, setPendingUploadId] = useState<number | null>(null)
+  const [imageUploading, setImageUploading] = useState(false)
+
+  const clearPendingImage = useCallback(() => {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl)
+    }
+    setImageFile(null)
+    setImagePreviewUrl(null)
+    setPendingUploadId(null)
+    setImageUploading(false)
+  }, [imagePreviewUrl])
+
+  const abandonPendingUpload = useCallback((uploadId: number | null) => {
+    if (uploadId !== null) {
+      void abandonCommunityPostImageUpload(uploadId)
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl)
+      }
+    }
+  }, [imagePreviewUrl])
+
+  async function handleImageChange(file: File | null) {
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
+    if (!file) return
+
+    if (file.type !== 'image/jpeg' && file.type !== 'image/png') {
+      setFormError('JPEG 또는 PNG 이미지만 올릴 수 있습니다.')
+      return
+    }
+    if (file.size > COMMUNITY_POST_IMAGE_MAX_BYTES) {
+      setFormError('이미지는 최대 5MB까지 가능합니다.')
+      return
+    }
+
+    setFormError(null)
+    setImageFile(file)
+    setImagePreviewUrl(URL.createObjectURL(file))
+    setImageUploading(true)
+
+    const req = await requestCommunityPostImageUpload(file.type, file.size)
+    if (!req.ok) {
+      setImageUploading(false)
+      setFormError(req.message ?? '이미지 업로드 준비에 실패했습니다.')
+      clearPendingImage()
+      return
+    }
+
+    const uploaded = await uploadCommunityPostImageToS3(req.uploadUrl, file)
+    setImageUploading(false)
+    if (!uploaded.ok) {
+      void abandonCommunityPostImageUpload(req.uploadId)
+      setFormError(communityImageUploadUserMessage(uploaded))
+      clearPendingImage()
+      return
+    }
+    setPendingUploadId(req.uploadId)
+  }
+
+  function handleClearImage() {
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
+    setFormError(null)
+  }
+
+  function handleCancelClick() {
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
+    onCancel()
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (disabled || submitting) return
+
+    const trimmedTitle = title.trim()
+    const trimmedBody = body.trim()
+    if (!trimmedTitle || !trimmedBody) {
+      setFormError('제목과 본문을 입력해 주세요.')
+      return
+    }
+    if (imageFile && (imageUploading || pendingUploadId === null)) {
+      setFormError('이미지 업로드가 끝날 때까지 기다려 주세요.')
+      return
+    }
+
+    setSubmitting(true)
+    setFormError(null)
+
+    const result = await createCommunityPost(trimmedTitle, trimmedBody, pendingUploadId)
+    setSubmitting(false)
+
+    if (!result.ok) {
+      abandonPendingUpload(pendingUploadId)
+      setFormError(result.message ?? '게시글 작성에 실패했습니다.')
+      if (pendingUploadId !== null) {
+        clearPendingImage()
+      }
+      return
+    }
+
+    clearPendingImage()
+    onSuccess(result.data)
+  }
+
+  const busy = submitting || imageUploading || Boolean(disabled)
+
+  return (
+    <form className="card card--composer" onSubmit={(e) => void handleSubmit(e)}>
+      <h2 className="section-title">글 올리기</h2>
+      <label className="field-label" htmlFor="community-title">
+        제목
+      </label>
+      <input
+        id="community-title"
+        className="field"
+        type="text"
+        maxLength={200}
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value)
+          setFormError(null)
+        }}
+        disabled={busy}
+      />
+      <label className="field-label" htmlFor="community-body">
+        본문
+      </label>
+      <textarea
+        id="community-body"
+        className="field"
+        value={body}
+        onChange={(e) => {
+          setBody(e.target.value)
+          setFormError(null)
+        }}
+        rows={6}
+        disabled={busy}
+      />
+      <label className="field-label" htmlFor="community-image">
+        사진 (선택, JPEG·PNG, 최대 5MB)
+      </label>
+      <input
+        id="community-image"
+        className="field field--file"
+        type="file"
+        accept="image/jpeg,image/png"
+        disabled={busy}
+        onChange={(e) => {
+          const file = e.target.files?.[0] ?? null
+          void handleImageChange(file)
+          e.target.value = ''
+        }}
+      />
+      {imagePreviewUrl && (
+        <div className="composer-image-preview">
+          <img src={imagePreviewUrl} alt="첨부 미리보기" className="post-image post-image--preview" />
+          <div className="btn-row btn-row--start">
+            <button
+              type="button"
+              className="btn btn-secondary btn--compact"
+              onClick={handleClearImage}
+              disabled={busy}
+            >
+              사진 제거
+            </button>
+            {imageUploading && <span className="status-muted">이미지 업로드 중…</span>}
+          </div>
+        </div>
+      )}
+      {formError && (
+        <p className="alert alert--error" role="alert">
+          {formError}
+        </p>
+      )}
+      <div className="btn-row btn-row--start">
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy || !title.trim() || !body.trim()}
+        >
+          {submitting ? '올리는 중…' : '공개 글 올리기'}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={handleCancelClick} disabled={submitting}>
+          취소
+        </button>
+      </div>
+    </form>
+  )
+}
