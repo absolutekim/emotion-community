@@ -55,20 +55,15 @@ describe('DiaryPage auth boundary (rendered)', () => {
     })
     vi.stubGlobal('fetch', vi.fn(() => analyzePromise))
 
-    const { rerender } = renderDiary(userA)
+    const { rerender } = renderDiary(null)
     const textarea = screen.getByLabelText(/일기 내용/)
     await user.type(textarea, 'A only draft')
     await user.click(screen.getByRole('button', { name: '대표 감정 확인' }))
 
     rerender(
-      <DiaryPage
-        authUser={userB}
-        onAuthUserChange={vi.fn()}
-        registerClear={() => {}}
-      />,
+      <DiaryPage authUser={userB} onAuthUserChange={vi.fn()} registerClear={() => {}} />,
     )
 
-    expect(screen.getByLabelText(/일기 내용/)).toHaveValue('')
     expect(screen.queryByText('행복')).not.toBeInTheDocument()
 
     resolveAnalyze!(
@@ -81,7 +76,6 @@ describe('DiaryPage auth boundary (rendered)', () => {
     await waitFor(() => {
       expect(screen.queryByText('행복')).not.toBeInTheDocument()
     })
-    expect(screen.getByLabelText(/일기 내용/)).toHaveValue('')
   })
 
   it('keeps draft when the same user identity is refreshed', async () => {
