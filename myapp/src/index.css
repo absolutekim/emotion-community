@@ -52,6 +52,13 @@
 
 body {
   margin: 0;
+  min-height: 100svh;
+  background: #faf6ef;
+  transition: background-color 0.25s ease;
+}
+
+html[data-ec-theme='night'] body {
+  background: #070b12;
 }
 
 #root {
@@ -64,6 +71,14 @@ body {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+
+#root:has(.app-shell) {
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+  border-inline: none;
+  background: transparent;
 }
 
 h1,

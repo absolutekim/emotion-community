@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
 import AuthSection from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
@@ -6,12 +6,23 @@ import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
 import CommunityPostComposePage from './CommunityPostComposePage.tsx'
 import DiaryPage from './DiaryPage.tsx'
 import HomePage from './HomePage.tsx'
+import EmotionMotionPreviewPage from './EmotionMotionPreviewPage.tsx'
+import ThemeToggle from './ThemeToggle.tsx'
 import type { UserResponse } from './api/auth.ts'
+import {
+  oppositeTheme,
+  persistTheme,
+  readStoredTheme,
+  resolveTheme,
+  type ThemeMode,
+} from './themePreference.ts'
 import './app-layout.css'
 
 export default function App() {
   const [authUser, setAuthUser] = useState<UserResponse | null>(null)
+  const [authReady, setAuthReady] = useState(false)
   const clearDiaryRef = useRef<(() => void) | null>(null)
+  const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme())
 
   const handleAuthChange = useCallback((user: UserResponse | null) => {
     setAuthUser(user)
@@ -21,14 +32,51 @@ export default function App() {
     clearDiaryRef.current?.()
   }, [])
 
+  const handleThemeToggle = useCallback(() => {
+    setTheme((current) => {
+      const next = oppositeTheme(current)
+      persistTheme(next)
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.ecTheme = theme
+  }, [theme])
+
+  useEffect(() => {
+    if (readStoredTheme() !== null) {
+      return
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => {
+      setTheme(mq.matches ? 'night' : 'day')
+    }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
   return (
     <BrowserRouter>
-      <div className="app-shell">
+      <div className="app-shell" data-theme={theme}>
         <header className="app-header">
           <div className="app-header__row">
-            <Link to="/" className="app-header__brand">
-              Emotion Community
-            </Link>
+            <div className="app-header__top">
+              <Link to="/" className="app-header__brand">
+                Emotion Community
+              </Link>
+              <div className="app-header__top-actions">
+                <ThemeToggle theme={theme} onToggle={handleThemeToggle} />
+                <div className="app-header__auth-block">
+                  <AuthSection
+                    authUser={authUser}
+                    onLogoutSuccess={handleLogoutSuccess}
+                    onAuthChange={handleAuthChange}
+                    onAuthReadyChange={setAuthReady}
+                  />
+                </div>
+              </div>
+            </div>
             <nav className="app-tabs" aria-label="주요 메뉴">
               <NavLink
                 to="/"
@@ -50,13 +98,6 @@ export default function App() {
                 커뮤니티
               </NavLink>
             </nav>
-            <div className="app-header__auth-block">
-              <AuthSection
-                authUser={authUser}
-                onLogoutSuccess={handleLogoutSuccess}
-                onAuthChange={handleAuthChange}
-              />
-            </div>
           </div>
         </header>
         <div className="app-main">
@@ -77,12 +118,13 @@ export default function App() {
             <Route path="/community" element={<CommunityPage authUser={authUser} />} />
             <Route
               path="/community/posts/new"
-              element={<CommunityPostComposePage authUser={authUser} />}
+              element={<CommunityPostComposePage authUser={authUser} authReady={authReady} />}
             />
             <Route
               path="/community/posts/:postId"
               element={<CommunityPostDetailPage authUser={authUser} />}
             />
+            <Route path="/dev/emotion-motion-preview" element={<EmotionMotionPreviewPage />} />
           </Routes>
         </div>
       </div>
