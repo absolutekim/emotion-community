@@ -11,20 +11,21 @@ import CommunityPostComposeForm from './CommunityPostComposeForm.tsx'
 
 type Props = {
   authUser: UserResponse | null
+  authReady: boolean
 }
 
-export default function CommunityPostComposePage({ authUser }: Props) {
+export default function CommunityPostComposePage({ authUser, authReady }: Props) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const returnPage = parseReturnPageParam(searchParams)
 
   useEffect(() => {
-    if (authUser !== null) {
+    if (!authReady || authUser !== null) {
       return
     }
     setAuthReturnTo(communityComposePath(returnPage))
     dispatchOpenLogin()
-  }, [authUser, returnPage])
+  }, [authReady, authUser, returnPage])
 
   function handleCancel() {
     navigate(communityListPath(returnPage))
@@ -35,19 +36,23 @@ export default function CommunityPostComposePage({ authUser }: Props) {
   }
 
   return (
-    <main className="app-main-inner page-community">
-      <div className="page-community__top">
-        <h1 className="page-title">글 쓰기</h1>
-        <Link to={communityListPath(returnPage)} className="btn btn-secondary btn--compact">
+    <main className="app-main-inner page-community page-community--compose">
+      <header className="community-list-head community-list-head--compose">
+        <h1 className="community-list-head__title">글 쓰기</h1>
+        <Link to={communityListPath(returnPage)} className="community-back-link">
           목록으로
         </Link>
-      </div>
+      </header>
 
       {authUser ? (
         <CommunityPostComposeForm
           onCancel={handleCancel}
           onSuccess={(post) => handleSuccess(post.id)}
         />
+      ) : !authReady ? (
+        <p className="status-muted community-board__status" aria-busy="true">
+          계정 확인 중…
+        </p>
       ) : (
         <p className="community-hint status-muted">
           로그인하면 글을 작성할 수 있습니다. 상단에서 로그인해 주세요.

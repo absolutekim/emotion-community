@@ -50,7 +50,7 @@ export default function NicknameSettingsCard({
   const unset = !authUser.nickname?.trim()
 
   return (
-    <div className="card card--nickname">
+    <div className="account-settings__panel card card--nickname">
       <h2 className="card__title">닉네임</h2>
       <p className="status-muted composer-hint">
         커뮤니티 글·댓글에 표시되는 이름이에요.{' '}
