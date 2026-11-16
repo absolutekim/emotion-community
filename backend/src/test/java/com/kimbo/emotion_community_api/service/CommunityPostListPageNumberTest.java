@@ -24,6 +24,7 @@ import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CommunityPostSummaryResponse;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.NicknamePolicy;
 import com.kimbo.emotion_community_api.support.S3PresignTestSupport;
 
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -65,6 +66,30 @@ class CommunityPostListPageNumberTest {
 	@BeforeEach
 	void setUp() {
 		author = userRepository.save(new User("post_page_" + System.nanoTime(), passwordEncoder.encode("password12")));
+	}
+
+	@Test
+	void listItemsIncludeAuthorDisplayNameAndCreatedAt() {
+		author.setNickname("목록별명");
+		userRepository.saveAndFlush(author);
+		CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "목록 제목", "본문"));
+		entityManager.flush();
+		entityManager.clear();
+
+		var page = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
+		var item = page.items().stream().filter(i -> i.id() == saved.getId()).findFirst().orElseThrow();
+
+		assertThat(item.title()).isEqualTo("목록 제목");
+		assertThat(item.authorDisplayName()).isEqualTo("목록별명");
+		assertThat(item.createdAt()).isEqualTo(saved.getCreatedAt());
+	}
+
+	@Test
+	void listAuthorDisplayNameUsesFallbackWhenNicknameUnset() {
+		CommunityPost saved = communityPostRepository.save(new CommunityPost(author, "fallback-title", "본문"));
+		var page = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
+		var item = page.items().stream().filter(i -> i.id() == saved.getId()).findFirst().orElseThrow();
+		assertThat(item.authorDisplayName()).isEqualTo(NicknamePolicy.PUBLIC_FALLBACK);
 	}
 
 	@Test
