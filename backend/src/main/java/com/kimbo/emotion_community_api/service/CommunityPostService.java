@@ -139,7 +139,11 @@ public class CommunityPostService {
 					List.of(), pageNumber < totalPages, null, pageNumber, pageSize, totalCount, totalPages);
 		}
 		List<CommunityPostSummaryResponse> items = page.stream()
-				.map(post -> new CommunityPostSummaryResponse(post.getId(), post.getTitle()))
+				.map(post -> new CommunityPostSummaryResponse(
+						post.getId(),
+						post.getTitle(),
+						NicknamePolicy.publicDisplayName(post.getAuthor()),
+						post.getCreatedAt()))
 				.toList();
 		boolean hasMore = pageNumber < totalPages;
 		return new CommunityPostListPageResponse(
