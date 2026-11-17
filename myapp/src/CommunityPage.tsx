@@ -6,6 +6,7 @@ import { communityComposePath } from './communityComposeRoutes.ts'
 import { dispatchOpenLogin, setAuthReturnTo } from './authReturnNavigation.ts'
 import { fetchCommunityPostsPage, type CommunityPostSummaryResponse } from './api/community.ts'
 import CommunityListPagination from './CommunityListPagination.tsx'
+import { formatCommunityListDate } from './communityListDisplay.ts'
 import type { UserResponse } from './api/auth.ts'
 
 type CommunityPageProps = {
@@ -104,17 +105,16 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   }
 
   return (
-    <main className="app-main-inner page-community">
-      <h1 className="page-title">커뮤니티</h1>
+    <main className="app-main-inner page-community page-community--list">
+      <header className="community-list-head">
+        <h1 className="community-list-head__title">커뮤니티</h1>
+        <button type="button" className="btn btn-primary btn--write" onClick={handleWriteClick}>
+          글쓰기
+        </button>
+      </header>
 
-      <section className="card community-feed">
-        <div className="community-feed__header">
-          <h2 className="section-title community-feed__title">공개 글</h2>
-          <button type="button" className="btn btn-primary btn--compact" onClick={handleWriteClick}>
-            글쓰기
-          </button>
-        </div>
-        {listLoading && <p className="status-muted">목록을 불러오는 중…</p>}
+      <section className="community-board" aria-busy={listLoading}>
+        {listLoading && <p className="status-muted community-board__status">목록을 불러오는 중…</p>}
         {listError && (
           <p className="alert alert--error" role="alert">
             {listError}
@@ -125,14 +125,30 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
         )}
         {!listLoading && !listError && posts.length > 0 && (
           <>
-            <ul className="community-title-list">
+            <div className="community-list__columns" aria-hidden>
+              <span className="community-list__col community-list__col--title">제목</span>
+              <span className="community-list__col community-list__col--author">글쓴이</span>
+              <span className="community-list__col community-list__col--date">작성일</span>
+            </div>
+            <ul className="community-list">
               {posts.map((post) => (
-                <li key={post.id} className="community-title-list__item">
+                <li key={post.id} className="community-list__item">
                   <Link
                     to={`/community/posts/${post.id}?returnPage=${listPage}`}
-                    className="community-title-list__link"
+                    className="community-list-row"
                   >
-                    {post.title}
+                    <span className="community-list-row__title">{post.title}</span>
+                    <span className="community-list-row__sub">
+                      <span className="community-list-row__author">{post.authorDisplayName}</span>
+                      <span className="community-list-row__date">
+                        {formatCommunityListDate(post.createdAt)}
+                      </span>
+                    </span>
+                    {typeof post.commentCount === 'number' && post.commentCount > 0 && (
+                      <span className="community-list-row__comments" aria-label={`댓글 ${post.commentCount}개`}>
+                        {post.commentCount}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}
