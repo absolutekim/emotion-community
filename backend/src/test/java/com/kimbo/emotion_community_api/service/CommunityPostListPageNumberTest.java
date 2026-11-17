@@ -81,7 +81,8 @@ class CommunityPostListPageNumberTest {
 
 		assertThat(item.title()).isEqualTo("목록 제목");
 		assertThat(item.authorDisplayName()).isEqualTo("목록별명");
-		assertThat(item.createdAt()).isEqualTo(saved.getCreatedAt());
+		Instant persistedCreatedAt = communityPostRepository.findById(saved.getId()).orElseThrow().getCreatedAt();
+		assertThat(item.createdAt()).isEqualTo(persistedCreatedAt);
 	}
 
 	@Test
