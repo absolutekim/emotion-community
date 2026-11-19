@@ -1,41 +1,57 @@
 .emotion-motion-card {
   position: relative;
   box-sizing: border-box;
-  width: 17.5rem;
-  min-width: 17.5rem;
-  height: 8.75rem;
-  min-height: 8.75rem;
+  width: 100%;
+  max-width: 100%;
+  margin: 1rem 0 0;
+  padding: 1.1rem 0.9rem 1.2rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
+  text-align: center;
   overflow: hidden;
 }
 
+.emotion-result--stacked.emotion-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex-wrap: nowrap;
+}
+
+.emotion-result--stacked .emotion-result__label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ec-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.emotion-motion-card__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.25rem;
+  width: 100%;
+}
+
 .emotion-motion-card__emoji {
-  font-size: 2.75rem;
+  font-size: clamp(2.75rem, 12vw, 3.5rem);
   line-height: 1;
   display: block;
   transform-origin: center center;
   will-change: transform, opacity;
 }
 
-.emotion-motion-card__sparkle {
-  position: absolute;
-  font-size: 1.1rem;
-  line-height: 1;
-  pointer-events: none;
-  top: 50%;
-  margin-top: -1.6rem;
-}
-
-.emotion-motion-card__sparkle--left {
-  left: 2.1rem;
-}
-
-.emotion-motion-card__sparkle--right {
-  right: 2.1rem;
+.emotion-motion-card__name {
+  margin: 0.15rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ec-accent-hover);
+  line-height: 1.3;
 }
 
 .emotion-display-static {
@@ -61,4 +77,31 @@
   align-items: center;
   gap: 0.35rem;
   font-size: 0.95rem;
+}
+
+.emotion-motion-preview-page {
+  max-width: 36rem;
+}
+
+.emotion-motion-preview__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.emotion-motion-preview__btn--active {
+  border-color: var(--ec-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ec-accent) 40%, transparent);
+}
+
+.emotion-motion-preview__stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.emotion-motion-preview__stage .emotion-motion-card {
+  margin-top: 0;
 }

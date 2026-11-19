@@ -33,17 +33,14 @@ vi.mock('./DiaryEmotionStats.tsx', () => ({ default: () => null }))
 
 const authUser: UserResponse = { id: 1, loginId: 'motion_test', nickname: 'T' }
 
-describe('DiaryPage motion playToken', () => {
+describe('DiaryPage motion playToken (login save-only)', () => {
   beforeEach(() => {
     playTokenSeen.length = 0
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        new Response(JSON.stringify({ emotion: '기쁨' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      ),
+      vi.fn(async () => {
+        throw new Error('analyze must not be called when logged in')
+      }),
     )
     vi.mocked(createDiary).mockResolvedValue({
       ok: true,
@@ -62,26 +59,47 @@ describe('DiaryPage motion playToken', () => {
     vi.clearAllMocks()
   })
 
-  it('increments playToken once on analyze success, not again on save', async () => {
+  it('plays motion once from save response; keeps card after clearing input', async () => {
     const user = userEvent.setup()
     render(
       <DiaryPage authUser={authUser} onAuthUserChange={vi.fn()} registerClear={() => {}} />,
     )
 
+    expect(screen.queryByRole('button', { name: '대표 감정 확인' })).not.toBeInTheDocument()
+
     await user.type(screen.getByLabelText(/일기 내용/), '오늘 정말 행복해요')
-    await user.click(screen.getByRole('button', { name: '대표 감정 확인' }))
+    await user.click(screen.getByRole('button', { name: '분석하고 저장' }))
 
     await waitFor(() => {
       expect(screen.getByTestId('motion-card')).toHaveAttribute('data-motion-play-token', '1')
     })
+    expect(vi.mocked(createDiary)).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText(/일기 내용/)).toHaveValue('')
     expect(Math.max(...playTokenSeen)).toBe(1)
 
+    await user.type(screen.getByLabelText(/일기 내용/), '다음')
+    expect(screen.queryByTestId('motion-card')).not.toBeInTheDocument()
+  })
+
+  it('keeps body on save failure', async () => {
+    vi.mocked(createDiary).mockResolvedValue({
+      ok: false,
+      status: 500,
+      message: '저장 실패',
+    })
+    const user = userEvent.setup()
+    render(
+      <DiaryPage authUser={authUser} onAuthUserChange={vi.fn()} registerClear={() => {}} />,
+    )
+
+    const text = '오늘 정말 행복해요'
+    await user.type(screen.getByLabelText(/일기 내용/), text)
     await user.click(screen.getByRole('button', { name: '분석하고 저장' }))
 
     await waitFor(() => {
-      expect(screen.queryByTestId('motion-card')).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('저장 실패')
     })
-    expect(Math.max(...playTokenSeen)).toBe(1)
-    expect(playTokenSeen.filter((n) => n === 2)).toHaveLength(0)
+    expect(screen.getByLabelText(/일기 내용/)).toHaveValue(text)
+    expect(screen.queryByTestId('motion-card')).not.toBeInTheDocument()
   })
 })

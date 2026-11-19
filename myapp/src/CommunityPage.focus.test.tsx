@@ -10,6 +10,8 @@ import type { CommunityPostResponse } from './api/community.ts'
 const defaultTwenty: CommunityPostSummaryResponse[] = Array.from({ length: 20 }, (_, i) => ({
   id: 9000 + i,
   title: `default-${i}`,
+  authorDisplayName: '회원',
+  createdAt: '2026-12-01T12:00:00.000Z',
 }))
 
 const post151: CommunityPostResponse = {
