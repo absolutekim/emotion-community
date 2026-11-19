@@ -74,16 +74,15 @@ export default function CommunityPostDetailPage({ authUser }: CommunityPostDetai
   }, [authUser?.id])
 
   return (
-    <main className="app-main-inner page-community">
-      <div className="btn-row btn-row--start community-detail-nav">
-        <Link to={listHref} className="btn btn-secondary btn--compact">
-          목록
+    <main className="app-main-inner page-community page-community--detail">
+      <nav className="community-detail-nav" aria-label="글 상세">
+        <Link to={listHref} className="community-back-link">
+          목록으로
         </Link>
-      </div>
-      <h1 className="page-title">커뮤니티</h1>
+      </nav>
 
-      <section className="card community-feed">
-        {loading && <p className="status-muted">글을 불러오는 중…</p>}
+      <article className="community-board community-board--detail">
+        {loading && <p className="status-muted community-board__status">글을 불러오는 중…</p>}
         {error && (
           <p className="alert alert--error" role="alert">
             {error}
@@ -95,6 +94,7 @@ export default function CommunityPostDetailPage({ authUser }: CommunityPostDetai
             authUser={authUser}
             listOwnerRef={listOwnerRef}
             focusTarget={focusTarget}
+            presentation="detail"
             onPostUpdated={(updated) => {
               setPost(updated)
             }}
@@ -106,7 +106,7 @@ export default function CommunityPostDetailPage({ authUser }: CommunityPostDetai
             }}
           />
         )}
-      </section>
+      </article>
     </main>
   )
 }
