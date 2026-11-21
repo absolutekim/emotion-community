@@ -1,0 +1,12 @@
+.git
+**/.git
+**/node_modules
+**/target
+**/.venv
+**/__pycache__
+myapp/dist
+backend/tmp-cookies.txt
+**/*.md
+!docker/README.md
+.env
+docker/.env
