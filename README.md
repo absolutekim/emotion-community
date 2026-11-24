@@ -196,12 +196,29 @@ Spring에 S3 클라이언트가 필요합니다. `application.properties` 키와
 
 ---
 
+## Docker Compose (선택)
+
+Windows에서 Docker Desktop으로 **웹·API·감정 추론·MySQL** 을 한 번에 띄웁니다. 로컬 `3306` / `8080` 과 겹치지 않게 호스트에는 **9080**(기본)만 엽니다.
+
+```powershell
+Set-Location .\docker
+Copy-Item .env.example .env
+# .env 에 DOCKER_* 값 설정 후:
+docker compose up --build
+```
+
+종료: `docker compose down` · 데이터 유지 재기동: `down` 후 다시 `up --build` · Redis: `--profile redis`  
+자세한 내용: **[docker/README.md](docker/README.md)**
+
+---
+
 ## 저장소 구조
 
 ```
 emotion-community/
 ├── ai/                 # FastAPI 감정 추론 (:8000)
 ├── backend/            # Spring Boot API (:8080), Flyway, scripts/
+├── docker/             # docker-compose, Dockerfile, Docker 전용 README
 ├── myapp/              # React + Vite (:5173)
 ├── scripts/            # S3 CORS 등 공용 스크립트
 └── .github/workflows/  # CI
