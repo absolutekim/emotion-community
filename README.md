@@ -50,7 +50,8 @@ flowchart LR
 ## 기본 실행 (Windows PowerShell)
 
 **목표:** 처음 클론한 환경에서 MySQL → Python 추론 → Spring → React 순으로 기동하고, **일기 한 건을 분석·저장**합니다.  
-**시작 위치:** 저장소 루트 (`emotion-community`).
+**시작 위치:** 저장소 루트 (`emotion-community`).  
+**Docker Compose로 한 번에 띄우기:** [docker/README.md](docker/README.md) — 기본 접속 `http://localhost:9080` (아래 터미널 3개 방식과 별도).
 
 ### 0. MySQL (개발 DB)
 
@@ -136,8 +137,8 @@ Spring에 S3 클라이언트가 필요합니다. `application.properties` 키와
 | `COMMUNITY_POST_IMAGE_REGION` | `community.post-image.region` | `ap-southeast-2` |
 | (AWS SDK 기본 체인) | — | `AWS_PROFILE=<your-profile>` 또는 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` |
 
-로컬 프론트(`http://localhost:5173`)에서 presigned **PUT**이 되려면 버킷 **CORS**에 Origin `http://localhost:5173` (및 필요 시 `127.0.0.1:5173`)이 있어야 합니다.  
-참고: 저장소 루트 `scripts/s3-cors-localhost.json`, `scripts/verify-s3-cors-preflight.ps1`.
+로컬 Vite(`5173`) 또는 Docker 웹(`9080`)에서 presigned **PUT**이 되려면 버킷 **CORS**에 해당 Origin이 있어야 합니다.  
+참고: [`scripts/s3-cors-localhost.json`](scripts/s3-cors-localhost.json), `scripts/verify-s3-cors-preflight.ps1`. Docker에서 S3 연결은 [docker/README.md](docker/README.md) 의 **S3 (게시글 사진)** 절.
 
 ### Redis 세션 공유 (두 Spring 인스턴스 E2E)
 
@@ -198,17 +199,7 @@ Spring에 S3 클라이언트가 필요합니다. `application.properties` 키와
 
 ## Docker Compose (선택)
 
-Windows에서 Docker Desktop으로 **웹·API·감정 추론·MySQL** 을 한 번에 띄웁니다. 로컬 `3306` / `8080` 과 겹치지 않게 호스트에는 **9080**(기본)만 엽니다.
-
-```powershell
-Set-Location .\docker
-Copy-Item .env.example .env
-# .env 에 DOCKER_* 값 설정 후:
-docker compose up --build
-```
-
-종료: `docker compose down` · 데이터 유지 재기동: `down` 후 다시 `up --build` · Redis: `--profile redis`  
-자세한 내용: **[docker/README.md](docker/README.md)**
+실행·종료·Redis·S3·검증 절차는 **[docker/README.md](docker/README.md)** 에만 정리했습니다.
 
 ---
 
