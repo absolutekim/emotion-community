@@ -11,12 +11,14 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimbo.emotion_community_api.dto.CommunityPostCommentResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostCommentRequest;
+import com.kimbo.emotion_community_api.dto.UpdateCommunityPostCommentRequest;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
 import com.kimbo.emotion_community_api.security.CsrfGuard;
 import com.kimbo.emotion_community_api.service.CommunityPostCommentService;
@@ -47,6 +49,16 @@ public class CommunityPostCommentController {
 		CsrfGuard.requireMatchingHeader(httpRequest);
 		long userId = currentUserId();
 		return ResponseEntity.status(HttpStatus.CREATED).body(commentService.create(userId, postId, request));
+	}
+
+	@PutMapping("/comments/{id}")
+	public CommunityPostCommentResponse update(
+			@PathVariable long id,
+			@Valid @RequestBody UpdateCommunityPostCommentRequest request,
+			HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		long userId = currentUserId();
+		return commentService.update(userId, id, request);
 	}
 
 	@DeleteMapping("/comments/{id}")

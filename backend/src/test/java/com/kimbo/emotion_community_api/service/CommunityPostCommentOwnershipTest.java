@@ -17,6 +17,7 @@ import com.kimbo.emotion_community_api.dao.CommunityPostCommentRepository;
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostCommentRequest;
+import com.kimbo.emotion_community_api.dto.UpdateCommunityPostCommentRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
 
@@ -55,6 +56,35 @@ class CommunityPostCommentOwnershipTest {
 		userB = userRepository.save(new User("comment_post_owner_b", passwordEncoder.encode("password12")));
 		CommunityPost post = postRepository.save(new CommunityPost(userA, "post title", "post body"));
 		postId = post.getId();
+	}
+
+	@Test
+	void userBCannotUpdateCommentByAnotherUser() {
+		var created = commentService.create(userB.getId(), postId, new CreateCommunityPostCommentRequest("original"));
+
+		assertThatThrownBy(() -> commentService.update(
+				userA.getId(),
+				created.id(),
+				new UpdateCommunityPostCommentRequest("hacked")))
+				.isInstanceOf(ResponseStatusException.class)
+				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
+				.isEqualTo(404);
+
+		var unchanged = commentService.listForPost(postId).stream()
+				.filter(c -> c.id() == created.id())
+				.findFirst()
+				.orElseThrow();
+		assertThat(unchanged.body()).isEqualTo("original");
+	}
+
+	@Test
+	void userBCanUpdateOwnComment() {
+		var created = commentService.create(userB.getId(), postId, new CreateCommunityPostCommentRequest("before"));
+		var updated = commentService.update(
+				userB.getId(),
+				created.id(),
+				new UpdateCommunityPostCommentRequest("after"));
+		assertThat(updated.body()).isEqualTo("after");
 	}
 
 	@Test

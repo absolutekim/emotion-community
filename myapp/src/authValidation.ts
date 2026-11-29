@@ -1,9 +1,12 @@
+import { validateNickname } from './nicknameValidation.ts'
+
 export type FieldErrors = {
   loginId?: string
   password?: string
+  nickname?: string
 }
 
-export function validateSignup(loginId: string, password: string): FieldErrors {
+export function validateSignup(loginId: string, password: string, nickname: string): FieldErrors {
   const errors: FieldErrors = {}
   const id = loginId.trim()
   if (id.length < 1) {
@@ -15,6 +18,10 @@ export function validateSignup(loginId: string, password: string): FieldErrors {
     errors.password = '비밀번호는 8자 이상이어야 합니다.'
   } else if (password.length > 72) {
     errors.password = '비밀번호는 72자 이하여야 합니다.'
+  }
+  const nicknameError = validateNickname(nickname)
+  if (nicknameError) {
+    errors.nickname = nicknameError
   }
   return errors
 }
