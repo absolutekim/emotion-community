@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
 import AuthSection from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
@@ -6,7 +6,6 @@ import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
 import CommunityPostComposePage from './CommunityPostComposePage.tsx'
 import DiaryPage from './DiaryPage.tsx'
 import HomePage from './HomePage.tsx'
-import EmotionMotionPreviewPage from './EmotionMotionPreviewPage.tsx'
 import ThemeToggle from './ThemeToggle.tsx'
 import type { UserResponse } from './api/auth.ts'
 import {
@@ -17,6 +16,8 @@ import {
   type ThemeMode,
 } from './themePreference.ts'
 import './app-layout.css'
+
+const EmotionMotionPreviewPage = lazy(() => import('./EmotionMotionPreviewPage.tsx'))
 
 export default function App() {
   const [authUser, setAuthUser] = useState<UserResponse | null>(null)
@@ -124,7 +125,16 @@ export default function App() {
               path="/community/posts/:postId"
               element={<CommunityPostDetailPage authUser={authUser} />}
             />
-            <Route path="/dev/emotion-motion-preview" element={<EmotionMotionPreviewPage />} />
+            {import.meta.env.DEV ? (
+              <Route
+                path="/dev/emotion-motion-preview"
+                element={
+                  <Suspense fallback={null}>
+                    <EmotionMotionPreviewPage />
+                  </Suspense>
+                }
+              />
+            ) : null}
           </Routes>
         </div>
       </div>
