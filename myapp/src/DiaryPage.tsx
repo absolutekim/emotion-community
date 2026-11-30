@@ -6,6 +6,10 @@ import MyCommunityActivitySection from './MyCommunityActivitySection.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
 import NicknameSettingsCard from './NicknameSettingsCard.tsx'
+import {
+  shouldDropStaleAnalyzeResult,
+  shouldResetComposerOnUserSwitch,
+} from './diaryComposerAuthBoundary.ts'
 
 type DiaryPageProps = {
   authUser: UserResponse | null
@@ -47,6 +51,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
 
   const contentRevisionRef = useRef(0)
   const listOwnerRef = useRef<number | null>(null)
+  const authUserIdRef = useRef<number | null>(null)
 
   const clearDiary = useCallback(() => {
     setContent('')
@@ -114,7 +119,19 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
   }, [clearDiary, registerClear])
 
   useEffect(() => {
-    listOwnerRef.current = authUser?.id ?? null
+    const previousUserId = authUserIdRef.current
+    const nextUserId = authUser?.id ?? null
+    if (shouldResetComposerOnUserSwitch(previousUserId, nextUserId)) {
+      setContent('')
+      setResultVisible(false)
+      setEmotion(null)
+      setError(null)
+      setLoading(false)
+      setSaving(false)
+      contentRevisionRef.current += 1
+    }
+    authUserIdRef.current = nextUserId
+    listOwnerRef.current = nextUserId
     setDiaries([])
     if (authUser) {
       void loadDiariesForUser(authUser.id)
@@ -141,6 +158,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     if (!trimmed || busy) return
 
     const revisionAtSubmit = contentRevisionRef.current
+    const userIdAtSubmit = authUserIdRef.current
     setLoading(true)
     setError(null)
     setResultVisible(false)
@@ -156,7 +174,14 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         body: JSON.stringify(requestBody),
       })
 
-      if (revisionAtSubmit !== contentRevisionRef.current) {
+      if (
+        shouldDropStaleAnalyzeResult(
+          revisionAtSubmit,
+          contentRevisionRef.current,
+          userIdAtSubmit,
+          authUserIdRef.current,
+        )
+      ) {
         return
       }
 
@@ -171,7 +196,14 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
 
       const data: unknown = await response.json()
 
-      if (revisionAtSubmit !== contentRevisionRef.current) {
+      if (
+        shouldDropStaleAnalyzeResult(
+          revisionAtSubmit,
+          contentRevisionRef.current,
+          userIdAtSubmit,
+          authUserIdRef.current,
+        )
+      ) {
         return
       }
 
