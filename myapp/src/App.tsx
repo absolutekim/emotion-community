@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
-import AuthSection from './AuthSection.tsx'
+import AuthSection, { type AuthSessionKind } from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
 import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
 import CommunityPostComposePage from './CommunityPostComposePage.tsx'
@@ -16,6 +16,8 @@ import {
   type ThemeMode,
 } from './themePreference.ts'
 import './app-layout.css'
+import './brand-home.css'
+import BrandMark from './BrandMark.tsx'
 
 const EmotionMotionPreviewPage = lazy(() => import('./EmotionMotionPreviewPage.tsx'))
 
@@ -24,6 +26,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false)
   const clearDiaryRef = useRef<(() => void) | null>(null)
   const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme())
+  const [authSessionKind, setAuthSessionKind] = useState<AuthSessionKind>('loading')
+  const authRetryRef = useRef<() => void>(() => {})
 
   const handleAuthChange = useCallback((user: UserResponse | null) => {
     setAuthUser(user)
@@ -64,7 +68,8 @@ export default function App() {
           <div className="app-header__row">
             <div className="app-header__top">
               <Link to="/" className="app-header__brand">
-                Emotion Community
+                <BrandMark />
+                <span className="app-header__brand-text">Emotion Community</span>
               </Link>
               <div className="app-header__top-actions">
                 <ThemeToggle theme={theme} onToggle={handleThemeToggle} />
@@ -74,6 +79,10 @@ export default function App() {
                     onLogoutSuccess={handleLogoutSuccess}
                     onAuthChange={handleAuthChange}
                     onAuthReadyChange={setAuthReady}
+                    onSessionKindChange={setAuthSessionKind}
+                    onRegisterRetry={(retry) => {
+                      authRetryRef.current = retry
+                    }}
                   />
                 </div>
               </div>
@@ -100,6 +109,18 @@ export default function App() {
               </NavLink>
             </nav>
           </div>
+          {authSessionKind === 'server_error' && (
+            <div className="app-header__connectivity-banner" role="status">
+              <p className="app-header__connectivity-message">인증 서버에 연결할 수 없습니다.</p>
+              <button
+                type="button"
+                className="btn btn-ghost btn--compact"
+                onClick={() => authRetryRef.current()}
+              >
+                다시 시도
+              </button>
+            </div>
+          )}
         </header>
         <div className="app-main">
           <Routes>
