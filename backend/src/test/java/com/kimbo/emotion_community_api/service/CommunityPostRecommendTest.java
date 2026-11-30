@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -24,6 +25,9 @@ import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.S3PresignTestSupport;
+
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @SpringBootTest
 @Transactional
@@ -47,6 +51,9 @@ class CommunityPostRecommendTest {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@MockitoBean
+	private S3Presigner s3Presigner;
+
 	@Autowired
 	private TransactionTemplate transactionTemplate;
 
@@ -55,7 +62,8 @@ class CommunityPostRecommendTest {
 	private long postId;
 
 	@BeforeEach
-	void setUp() {
+	void setUp() throws Exception {
+		S3PresignTestSupport.stubListPublicPresign(s3Presigner);
 		String suffix = UUID.randomUUID().toString().substring(0, 8);
 		userA = userRepository.save(new User("recommend_flow_a_" + suffix, passwordEncoder.encode("password12")));
 		userB = userRepository.save(new User("recommend_flow_b_" + suffix, passwordEncoder.encode("password12")));

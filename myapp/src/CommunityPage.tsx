@@ -10,10 +10,7 @@ import {
   uploadCommunityPostImageToS3,
   type CommunityPostResponse,
 } from './api/community.ts'
-import {
-  communityImageUploadUserMessage,
-  recordCommunityImageUploadDiag,
-} from './communityImageUploadDiag.ts'
+import { communityImageUploadUserMessage } from './communityImageUpload.ts'
 import CommunityPostListSection from './CommunityPostListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
 
@@ -140,16 +137,6 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     setImageUploading(false)
     if (!uploaded.ok) {
       void abandonCommunityPostImageUpload(req.uploadId)
-      recordCommunityImageUploadDiag({
-        at: new Date().toISOString(),
-        uploadRequestOk: true,
-        uploadId: req.uploadId,
-        s3Put: uploaded,
-        hint:
-          uploaded.phase === 'put_network'
-            ? 'Browser blocked cross-origin PUT (typical: S3 OPTIONS preflight 403).'
-            : undefined,
-      })
       setFormError(communityImageUploadUserMessage(uploaded))
       clearPendingImage()
       return

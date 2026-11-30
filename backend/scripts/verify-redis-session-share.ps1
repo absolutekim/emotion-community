@@ -1,5 +1,6 @@
 # Cross-instance session + preview cache: login/preview on A, save/logout on B.
 # Prerequisite: start test Redis via scripts/start-redis-e2e.ps1 (127.0.0.1:6380); set REDIS_PORT=6380 if needed.
+# Start each Spring instance with SPRING_PROFILES_ACTIVE=redis,redis-e2e so /api/dev/emotion-inference-call-count is available.
 param(
   [string]$BaseA = 'http://localhost:8081',
   [string]$BaseB = 'http://localhost:8082',

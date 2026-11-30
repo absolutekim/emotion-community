@@ -3,27 +3,6 @@ export type CommunityPostImageS3UploadResult =
   | { ok: false; phase: 'put_http'; httpStatus: number }
   | { ok: false; phase: 'put_network' }
 
-export type CommunityImageUploadDiag = {
-  at: string
-  uploadRequestOk: boolean
-  uploadId?: number
-  s3Put?: CommunityPostImageS3UploadResult
-  hint?: string
-}
-
-declare global {
-  interface Window {
-    __communityImageUploadDiag?: CommunityImageUploadDiag
-  }
-}
-
-export function recordCommunityImageUploadDiag(diag: CommunityImageUploadDiag): void {
-  if (import.meta.env.DEV) {
-    window.__communityImageUploadDiag = diag
-    console.info('[community-image-upload]', diag)
-  }
-}
-
 export function communityImageUploadUserMessage(result: CommunityPostImageS3UploadResult): string {
   if (result.ok) return ''
   if (result.phase === 'put_http') {

@@ -16,18 +16,18 @@ public class AppUserDetails implements UserDetails, Serializable {
 
 	private final long userId;
 	private final String loginId;
-	private final String passwordHash;
 	private final String nickname;
+	private final transient String passwordHash;
 
 	public AppUserDetails(User user) {
 		this.userId = user.getId();
 		this.loginId = user.getLoginId();
-		this.passwordHash = user.getPasswordHash();
 		this.nickname = user.getNickname();
+		this.passwordHash = user.getPasswordHash();
 	}
 
 	public User getUser() {
-		return User.fromSessionSnapshot(userId, loginId, passwordHash, nickname);
+		return User.fromSessionSnapshot(userId, loginId, "", nickname);
 	}
 
 	@Override
@@ -37,7 +37,7 @@ public class AppUserDetails implements UserDetails, Serializable {
 
 	@Override
 	public String getPassword() {
-		return passwordHash;
+		return passwordHash != null ? passwordHash : "";
 	}
 
 	@Override
