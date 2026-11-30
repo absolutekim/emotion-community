@@ -136,7 +136,7 @@ class CommunityPostRecommendTest {
 				.filter(r -> r.getPost().getId().equals(concurrentPostId) && r.getUser().getId().equals(concurrentUserId))
 				.count();
 		assertThat(rowCount).isEqualTo(1);
-		assertThat(communityPostService.listPublic(concurrentUserId).stream()
+		assertThat(communityPostService.listPublicAround(concurrentUserId, concurrentPostId, 20).items().stream()
 				.filter(p -> p.id() == concurrentPostId)
 				.findFirst()
 				.orElseThrow()
@@ -157,7 +157,7 @@ class CommunityPostRecommendTest {
 	}
 
 	private com.kimbo.emotion_community_api.dto.CommunityPostResponse findListed(long viewerUserId) {
-		return communityPostService.listPublic(viewerUserId).stream()
+		return communityPostService.listPublicAround(viewerUserId, postId, 20).items().stream()
 				.filter(p -> p.id() == postId)
 				.findFirst()
 				.orElseThrow();
