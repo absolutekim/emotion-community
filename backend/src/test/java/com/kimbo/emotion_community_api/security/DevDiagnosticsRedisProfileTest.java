@@ -10,9 +10,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "server.port=0")
+@SpringBootTest(properties = {
+		"server.port=0",
+		"spring.session.store-type=none",
+		"emotion.inference.base-url=http://127.0.0.1:9",
+		"emotion.inference.connect-timeout=5s",
+		"emotion.inference.read-timeout=60s"
+})
 @AutoConfigureMockMvc
-@ActiveProfiles("redis")
+@ActiveProfiles({ "test", "redis" })
 class DevDiagnosticsRedisProfileTest {
 
 	@Autowired
