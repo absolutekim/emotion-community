@@ -102,6 +102,27 @@
   padding: 0.75rem 1rem 0.875rem;
 }
 
+.app-header__connectivity-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--ec-radius-sm);
+  background: color-mix(in srgb, var(--ec-error) 10%, var(--ec-surface-raised));
+  border: 1px solid color-mix(in srgb, var(--ec-error) 26%, var(--ec-border));
+}
+
+.app-header__connectivity-message {
+  margin: 0;
+  flex: 1 1 10rem;
+  font-size: var(--ec-font-compact);
+  line-height: 1.35;
+  color: var(--ec-text);
+}
+
 .app-header__row {
   display: flex;
   flex-direction: column;
@@ -173,7 +194,7 @@
   }
 }
 
-@media (min-width: 640px) {
+@media (min-width: 960px) {
   .app-header__row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -189,11 +210,13 @@
 
   .app-header__brand {
     grid-area: brand;
+    max-width: none;
   }
 
   .app-tabs {
     grid-area: nav;
     justify-content: center;
+    width: auto;
   }
 
   .app-header__top-actions {
@@ -216,7 +239,7 @@
   white-space: nowrap;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 960px) {
   .app-header__brand {
     flex: none;
     font-size: 0.98rem;
@@ -234,6 +257,18 @@ a.app-header__brand:hover {
   flex-wrap: nowrap;
   min-width: 0;
   width: 100%;
+}
+
+@media (max-width: 959px) {
+  .app-header__top-actions {
+    max-width: none;
+    flex: 0 0 auto;
+  }
+
+  .app-tab {
+    flex: 1 1 0;
+    justify-content: center;
+  }
 }
 
 @media (max-width: 639px) {
@@ -312,7 +347,7 @@ a.app-header__brand:hover {
   overflow: hidden;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 960px) {
   .app-header__auth-block {
     font-size: var(--ec-font-muted);
     flex: 0 1 auto;
