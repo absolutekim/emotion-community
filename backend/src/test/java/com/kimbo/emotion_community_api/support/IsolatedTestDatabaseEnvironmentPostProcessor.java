@@ -16,12 +16,18 @@ import org.springframework.core.env.MapPropertySource;
  */
 public class IsolatedTestDatabaseEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
+	/** {@code maven-surefire-plugin} {@code environmentVariables}에서만 켜집니다 ({@code spring-boot:run} 오염 방지). */
+	static final String ACTIVATION_PROPERTY = "EMOTION_COMMUNITY_ISOLATED_TEST_DB";
+
 	private static final String BLOCKED_DB = "emotion_community";
 	private static final String REQUIRED_TEST_DB = "emotion_community_test";
 	private static final Pattern JDBC_DB_NAME = Pattern.compile("/([^/?]+)(?:\\?|$)");
 
 	@Override
 	public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
+		if (!"true".equalsIgnoreCase(environment.getProperty(ACTIVATION_PROPERTY))) {
+			return;
+		}
 		String testUrl = environment.getProperty(
 				"TEST_DB_URL",
 				"jdbc:mysql://localhost:3306/emotion_community_test");
