@@ -114,6 +114,8 @@
 					<reuseForks>true</reuseForks>
 					<environmentVariables>
 						<DB_URL></DB_URL>
+						<DB_PASSWORD></DB_PASSWORD>
+						<EMOTION_COMMUNITY_ISOLATED_TEST_DB>true</EMOTION_COMMUNITY_ISOLATED_TEST_DB>
 					</environmentVariables>
 				</configuration>
 			</plugin>
