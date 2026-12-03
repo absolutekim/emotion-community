@@ -7,7 +7,12 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties({ EmotionInferenceProperties.class, EmotionPreviewProperties.class })
+@EnableConfigurationProperties({
+	EmotionInferenceProperties.class,
+	EmotionPreviewProperties.class,
+	DiaryContentProperties.class,
+	GuestEmotionAnalyzeRateLimitProperties.class,
+})
 public class EmotionInferenceConfig {
 
 	@Bean

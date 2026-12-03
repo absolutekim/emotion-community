@@ -1,5 +1,6 @@
 package com.kimbo.emotion_community_api.exception;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -9,6 +10,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class EmotionExceptionHandler {
+
+	@ExceptionHandler(GuestAnalyzeRateLimitedException.class)
+	public ResponseEntity<MapBody> handleGuestRateLimit(GuestAnalyzeRateLimitedException ex) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.add(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.headers(headers)
+				.body(new MapBody(
+						"Too many emotion analyze requests. Retry after " + ex.retryAfterSeconds() + " seconds."));
+	}
 
 	@ExceptionHandler(EmotionInferenceUnavailableException.class)
 	public ResponseEntity<MapBody> handleUnavailable(EmotionInferenceUnavailableException ex) {
