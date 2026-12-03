@@ -1,7 +1,5 @@
 package com.kimbo.emotion_community_api.controller;
 
-import java.util.List;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -14,8 +12,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kimbo.emotion_community_api.dto.CommunityPostListPageResponse;
 import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
 import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
@@ -42,8 +42,12 @@ public class CommunityPostController {
 	}
 
 	@GetMapping
-	public List<CommunityPostResponse> list() {
-		return communityPostService.listPublic(optionalCurrentUserId().orElse(null));
+	public CommunityPostListPageResponse list(
+			@RequestParam(defaultValue = "1") int page,
+			@RequestParam(defaultValue = "20") int limit,
+			@RequestParam(required = false) Long focusPostId) {
+		return communityPostService.listPublicByPageNumber(
+				optionalCurrentUserId().orElse(null), page, limit, focusPostId);
 	}
 
 	@PostMapping
