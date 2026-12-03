@@ -202,8 +202,13 @@ export async function fetchMyCommunityComments(): Promise<MyCommunityListResult<
   }
 }
 
+export type CommunityPostSummaryResponse = {
+  id: number
+  title: string
+}
+
 export type CommunityPostListPage = {
-  items: CommunityPostResponse[]
+  items: CommunityPostSummaryResponse[]
   hasMore: boolean
   hasMoreNewer?: boolean | null
   page: number
@@ -221,6 +226,25 @@ export type CommunityPostPageOptions = {
 export type CommunityPostPageResult =
   | { ok: true; data: CommunityPostListPage }
   | { ok: false; status: number }
+
+export type FetchCommunityPostResult =
+  | { ok: true; data: CommunityPostResponse }
+  | { ok: false; status: number }
+
+export async function fetchCommunityPostById(id: number): Promise<FetchCommunityPostResult> {
+  try {
+    const response = await fetch(`/api/community/posts/${id}`, { credentials })
+    if (response.status === 404) {
+      return { ok: false, status: 404 }
+    }
+    if (!response.ok) {
+      return { ok: false, status: response.status }
+    }
+    return { ok: true, data: (await response.json()) as CommunityPostResponse }
+  } catch {
+    return { ok: false, status: 0 }
+  }
+}
 
 export async function fetchCommunityPostsPage(
   options?: CommunityPostPageOptions,

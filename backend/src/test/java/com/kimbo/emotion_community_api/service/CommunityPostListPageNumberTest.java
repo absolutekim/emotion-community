@@ -21,7 +21,7 @@ import jakarta.persistence.EntityManager;
 
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
-import com.kimbo.emotion_community_api.dto.CommunityPostResponse;
+import com.kimbo.emotion_community_api.dto.CommunityPostSummaryResponse;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.S3PresignTestSupport;
@@ -79,13 +79,13 @@ class CommunityPostListPageNumberTest {
 		var first = communityPostService.listPublicByPageNumber(null, 1, PAGE_SIZE, null);
 		assertThat(first.page()).isEqualTo(1);
 		assertThat(first.items()).hasSize(PAGE_SIZE);
-		assertThat(first.items().stream().map(CommunityPostResponse::id).toList())
+		assertThat(first.items().stream().map(CommunityPostSummaryResponse::id).toList())
 				.containsExactlyElementsOf(ids.subList(0, PAGE_SIZE));
 
 		HashSet<Long> seen = new HashSet<>();
 		for (int pageNum = 1; pageNum <= 3; pageNum++) {
 			var page = communityPostService.listPublicByPageNumber(null, pageNum, PAGE_SIZE, null);
-			for (CommunityPostResponse item : page.items()) {
+			for (CommunityPostSummaryResponse item : page.items()) {
 				if (!ids.contains(item.id())) {
 					continue;
 				}
@@ -112,9 +112,9 @@ class CommunityPostListPageNumberTest {
 		var byPage = communityPostService.listPublicByPageNumber(null, expectedPage, PAGE_SIZE, null);
 
 		assertThat(byFocus.page()).isEqualTo(expectedPage);
-		assertThat(byFocus.items().stream().map(CommunityPostResponse::id).toList())
-				.containsExactlyElementsOf(byPage.items().stream().map(CommunityPostResponse::id).toList());
-		assertThat(byFocus.items().stream().map(CommunityPostResponse::id).toList()).contains(anchorId);
+		assertThat(byFocus.items().stream().map(CommunityPostSummaryResponse::id).toList())
+				.containsExactlyElementsOf(byPage.items().stream().map(CommunityPostSummaryResponse::id).toList());
+		assertThat(byFocus.items().stream().map(CommunityPostSummaryResponse::id).toList()).contains(anchorId);
 	}
 
 	@Test
@@ -134,9 +134,9 @@ class CommunityPostListPageNumberTest {
 
 		int pageForB = communityPostService.resolvePublicPageForPost(tieB.getId(), PAGE_SIZE);
 		var page = communityPostService.listPublicByPageNumber(null, pageForB, PAGE_SIZE, null);
-		assertThat(page.items().stream().map(CommunityPostResponse::id).toList())
+		assertThat(page.items().stream().map(CommunityPostSummaryResponse::id).toList())
 				.contains(tieA.getId(), tieB.getId());
-		assertThat(page.items().stream().map(CommunityPostResponse::id).distinct().count())
+		assertThat(page.items().stream().map(CommunityPostSummaryResponse::id).distinct().count())
 				.isEqualTo(page.items().size());
 	}
 
@@ -156,7 +156,7 @@ class CommunityPostListPageNumberTest {
 		assertThat(first.page()).isEqualTo(1);
 		assertThat(last.page()).isEqualTo(lastTestPage);
 		assertThat(first.items()).hasSize(PAGE_SIZE);
-		assertThat(last.items().stream().map(CommunityPostResponse::id).toList()).contains(ids.getLast());
+		assertThat(last.items().stream().map(CommunityPostSummaryResponse::id).toList()).contains(ids.getLast());
 	}
 
 	private void stampDescendingTimes(List<Long> ids, Instant newest) {
