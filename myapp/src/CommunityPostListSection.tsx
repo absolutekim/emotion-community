@@ -26,7 +26,6 @@ type CommunityPostListSectionProps = {
   onPostRemoved: (id: number) => void
   onAuthCleared: () => void
   focusTarget?: CommunityFocusTarget | null
-  onFocusHandled?: () => void
 }
 
 function formatCreatedAt(iso: string): string {
@@ -48,7 +47,6 @@ export default function CommunityPostListSection({
   onPostRemoved,
   onAuthCleared,
   focusTarget = null,
-  onFocusHandled,
 }: CommunityPostListSectionProps) {
   const appliedFocusRef = useRef<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -125,7 +123,6 @@ export default function CommunityPostListSection({
 
       if (focusTarget.commentId === undefined) {
         appliedFocusRef.current = focusKey
-        onFocusHandled?.()
         return
       }
 
@@ -160,11 +157,10 @@ export default function CommunityPostListSection({
         commentEl?.classList.remove('post-comments__item--focus')
       }, 4000)
       appliedFocusRef.current = focusKey
-      onFocusHandled?.()
     })()
   // loadComments is stable enough for focus handling; commentsByPostId triggers re-run after load.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusTarget, posts, commentsByPostId, onFocusHandled])
+  }, [focusTarget, posts, commentsByPostId])
 
   async function loadComments(postId: number): Promise<CommunityPostCommentResponse[] | null> {
     setCommentsLoadingPostId(postId)
