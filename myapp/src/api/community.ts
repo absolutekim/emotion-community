@@ -202,22 +202,20 @@ export async function fetchMyCommunityComments(): Promise<MyCommunityListResult<
   }
 }
 
-export type CommunityPostPageCursor = {
-  cursorCreatedAt: string
-  cursorId: number
-}
-
 export type CommunityPostListPage = {
   items: CommunityPostResponse[]
   hasMore: boolean
   hasMoreNewer?: boolean | null
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
 }
 
 export type CommunityPostPageOptions = {
-  cursor?: CommunityPostPageCursor | null
-  newerCursor?: CommunityPostPageCursor | null
-  aroundPostId?: number
+  page?: number
   limit?: number
+  focusPostId?: number
 }
 
 export type CommunityPostPageResult =
@@ -231,14 +229,9 @@ export async function fetchCommunityPostsPage(
     const params = new URLSearchParams()
     const limit = options?.limit ?? 20
     params.set('limit', String(limit))
-    if (options?.aroundPostId != null) {
-      params.set('aroundPostId', String(options.aroundPostId))
-    } else if (options?.newerCursor) {
-      params.set('newerCursorCreatedAt', options.newerCursor.cursorCreatedAt)
-      params.set('newerCursorId', String(options.newerCursor.cursorId))
-    } else if (options?.cursor) {
-      params.set('cursorCreatedAt', options.cursor.cursorCreatedAt)
-      params.set('cursorId', String(options.cursor.cursorId))
+    params.set('page', String(options?.page ?? 1))
+    if (options?.focusPostId != null) {
+      params.set('focusPostId', String(options.focusPostId))
     }
     const response = await fetch(`/api/community/posts?${params.toString()}`, { credentials })
     if (!response.ok) {

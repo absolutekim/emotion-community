@@ -92,7 +92,7 @@ class CommunityPostListFirstPageBenchmarkTest {
 		statistics.setStatisticsEnabled(true);
 		statistics.clear();
 
-		var listed = communityPostService.listPublicPage(viewerUserId, 20, null, null);
+		var listed = communityPostService.listPublicByPageNumber(viewerUserId, 1, 20, null);
 
 		long sqlCount = statistics.getPrepareStatementCount();
 		int count = listed.items().size();

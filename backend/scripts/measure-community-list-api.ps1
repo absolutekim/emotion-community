@@ -2,7 +2,7 @@ param(
   [string]$Base = 'http://localhost:8080',
   [string]$LoginId = 'community_list_perf',
   [string]$Password = 'password12',
-  [string]$Query = '',
+  [string]$Query = '?page=1&limit=20',
   [int]$Warmup = 5,
   [int]$Iterations = 30
 )

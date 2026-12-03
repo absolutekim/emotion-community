@@ -17,12 +17,6 @@ import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.t
 
 type CommunityPostListSectionProps = {
   posts: CommunityPostResponse[]
-  listHasMore: boolean
-  listHasMoreNewer?: boolean
-  listLoadMoreLoading: boolean
-  listLoadNewerLoading?: boolean
-  onLoadMore: () => void
-  onLoadNewer?: () => void
   authUser: UserResponse | null
   listOwnerRef: MutableRefObject<number | null>
   onPostUpdated: (post: CommunityPostResponse) => void
@@ -41,12 +35,6 @@ function formatCreatedAt(iso: string): string {
 
 export default function CommunityPostListSection({
   posts,
-  listHasMore,
-  listHasMoreNewer = false,
-  listLoadMoreLoading,
-  listLoadNewerLoading = false,
-  onLoadMore,
-  onLoadNewer,
   authUser,
   listOwnerRef,
   onPostUpdated,
@@ -55,32 +43,6 @@ export default function CommunityPostListSection({
   focusTarget = null,
 }: CommunityPostListSectionProps) {
   const appliedFocusRef = useRef<string | null>(null)
-  const loadNewerSentinelRef = useRef<HTMLDivElement | null>(null)
-  const [focusScrollSettled, setFocusScrollSettled] = useState(focusTarget == null)
-
-  useEffect(() => {
-    setFocusScrollSettled(focusTarget == null)
-  }, [focusTarget])
-
-  useEffect(() => {
-    if (!focusScrollSettled || !listHasMoreNewer || !onLoadNewer || listLoadNewerLoading) {
-      return
-    }
-    const sentinel = loadNewerSentinelRef.current
-    if (!sentinel) {
-      return
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          onLoadNewer()
-        }
-      },
-      { root: null, rootMargin: '120px 0px 0px 0px', threshold: 0 },
-    )
-    observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [focusScrollSettled, listHasMoreNewer, listLoadNewerLoading, onLoadNewer, posts.length])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editBody, setEditBody] = useState('')
@@ -136,7 +98,6 @@ export default function CommunityPostListSection({
   useEffect(() => {
     if (focusTarget === null) {
       appliedFocusRef.current = null
-      setFocusScrollSettled(true)
       return
     }
     if (!posts.some((post) => post.id === focusTarget.postId)) {
@@ -156,7 +117,6 @@ export default function CommunityPostListSection({
 
       if (focusTarget.commentId === undefined) {
         appliedFocusRef.current = focusKey
-        setFocusScrollSettled(true)
         return
       }
 
@@ -166,7 +126,6 @@ export default function CommunityPostListSection({
         comments = (await loadComments(focusTarget.postId)) ?? undefined
       }
       if (!comments) {
-        setFocusScrollSettled(true)
         return
       }
 
@@ -184,7 +143,6 @@ export default function CommunityPostListSection({
         })
       }
       if (!commentEl) {
-        setFocusScrollSettled(true)
         return
       }
       commentEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -193,7 +151,6 @@ export default function CommunityPostListSection({
         commentEl?.classList.remove('post-comments__item--focus')
       }, 4000)
       appliedFocusRef.current = focusKey
-      setFocusScrollSettled(true)
     })()
   // loadComments is stable enough for focus handling; commentsByPostId triggers re-run after load.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -693,15 +650,6 @@ export default function CommunityPostListSection({
           {commentsError}
         </p>
       )}
-      {(listHasMoreNewer || listLoadNewerLoading) && (
-        <div
-          ref={loadNewerSentinelRef}
-          className="community-feed__load-newer"
-          aria-hidden={!listHasMoreNewer}
-        >
-          {listLoadNewerLoading && <p className="status-muted">더 최신 글 불러오는 중…</p>}
-        </div>
-      )}
       <ul className="post-list">
         {posts.map((post) => (
           <li key={post.id} id={`community-post-${post.id}`} className="post-item">
@@ -886,18 +834,6 @@ export default function CommunityPostListSection({
           </li>
         ))}
       </ul>
-      {listHasMore && (
-        <div className="btn-row btn-row--center">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => onLoadMore()}
-            disabled={listLoadMoreLoading}
-          >
-            {listLoadMoreLoading ? '불러오는 중…' : '더보기'}
-          </button>
-        </div>
-      )}
     </>
   )
 }
