@@ -2,6 +2,7 @@ package com.kimbo.emotion_community_api.service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -102,6 +103,29 @@ public class CommunityPostService {
 	}
 
 	@Transactional(readOnly = true)
+	public CommunityPostListPageResponse listPublicPageNewer(
+			Long viewerUserId,
+			int limit,
+			Instant newerCursorCreatedAt,
+			long newerCursorId) {
+		if (limit < 1 || limit > 50) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
+		}
+		if (newerCursorCreatedAt == null) {
+			throw new ResponseStatusException(
+					HttpStatus.BAD_REQUEST, "Newer cursor createdAt and id must be provided together");
+		}
+		Instant cursorCreatedAtDb = resolveCursorCreatedAt(newerCursorCreatedAt, newerCursorId);
+		List<CommunityPost> fetched = communityPostRepository.findPageWithAuthorNewerThanCursor(
+				cursorCreatedAtDb,
+				newerCursorId,
+				PageRequest.of(0, limit + 1));
+		boolean hasMoreNewer = fetched.size() > limit;
+		List<CommunityPost> page = hasMoreNewer ? fetched.subList(0, limit) : fetched;
+		return buildListResponse(viewerUserId, page, hasMoreNewer, hasMoreNewer);
+	}
+
+	@Transactional(readOnly = true)
 	public CommunityPostListPageResponse listPublicAround(Long viewerUserId, long postId, int limit) {
 		if (limit < 1 || limit > 50) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 50");
@@ -110,18 +134,46 @@ public class CommunityPostService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		entityManager.refresh(anchor);
 		Instant anchorCreatedAt = cursorForDatabase(anchor.getCreatedAt());
-		List<CommunityPost> fetched = communityPostRepository.findPageWithAuthorFromAnchorInclusive(
+		int limitNewer = limit / 2;
+		int limitOlder = limit - limitNewer;
+
+		List<CommunityPost> newerFetched = communityPostRepository.findPageWithAuthorNewerThanCursor(
 				anchorCreatedAt,
 				anchor.getId(),
-				PageRequest.of(0, limit + 1));
-		return toPageResponse(viewerUserId, fetched, limit);
+				PageRequest.of(0, limitNewer + 1));
+		List<CommunityPost> olderFetched = communityPostRepository.findPageWithAuthorFromAnchorInclusive(
+				anchorCreatedAt,
+				anchor.getId(),
+				PageRequest.of(0, limitOlder + 1));
+
+		boolean hasMoreNewer = newerFetched.size() > limitNewer;
+		boolean hasMoreOlder = olderFetched.size() > limitOlder;
+		List<CommunityPost> newerPage = hasMoreNewer
+				? newerFetched.subList(0, limitNewer)
+				: newerFetched;
+		List<CommunityPost> olderPage = hasMoreOlder
+				? olderFetched.subList(0, limitOlder)
+				: olderFetched;
+
+		List<CommunityPost> merged = new ArrayList<>(newerPage.size() + olderPage.size());
+		merged.addAll(newerPage);
+		merged.addAll(olderPage);
+		return buildListResponse(viewerUserId, merged, hasMoreOlder, hasMoreNewer);
 	}
 
 	private CommunityPostListPageResponse toPageResponse(Long viewerUserId, List<CommunityPost> fetched, int limit) {
 		boolean hasMore = fetched.size() > limit;
 		List<CommunityPost> page = hasMore ? fetched.subList(0, limit) : fetched;
+		return buildListResponse(viewerUserId, page, hasMore, null);
+	}
+
+	private CommunityPostListPageResponse buildListResponse(
+			Long viewerUserId,
+			List<CommunityPost> page,
+			boolean hasMore,
+			Boolean hasMoreNewer) {
 		if (page.isEmpty()) {
-			return new CommunityPostListPageResponse(List.of(), false);
+			return new CommunityPostListPageResponse(List.of(), false, hasMoreNewer);
 		}
 		List<Long> postIds = page.stream().map(CommunityPost::getId).toList();
 		Map<Long, Long> countsByPostId = loadRecommendCounts(postIds);
@@ -134,7 +186,7 @@ public class CommunityPostService {
 						countsByPostId.getOrDefault(post.getId(), 0L),
 						recommendedPostIds.contains(post.getId())))
 				.toList();
-		return new CommunityPostListPageResponse(items, hasMore);
+		return new CommunityPostListPageResponse(items, hasMore, hasMoreNewer);
 	}
 
 	private Instant resolveCursorCreatedAt(Instant cursorCreatedAt, long cursorId) {
