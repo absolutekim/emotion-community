@@ -12,6 +12,8 @@ import {
 } from './diaryComposerAuthBoundary.ts'
 import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
 import { messageForAnalyzeHttpError, readApiErrorMessage } from './emotionAnalyzeErrors.ts'
+import EmotionAnimatedResultCard from './EmotionAnimatedResultCard.tsx'
+import DiaryEmotionStats from './DiaryEmotionStats.tsx'
 
 type DiaryPageProps = {
   authUser: UserResponse | null
@@ -52,6 +54,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
   const [error, setError] = useState<string | null>(null)
 
   const contentRevisionRef = useRef(0)
+  const [emotionPlayToken, setEmotionPlayToken] = useState(0)
   const listOwnerRef = useRef<number | null>(null)
   const authUserIdRef = useRef<number | null>(null)
 
@@ -215,6 +218,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
       }
 
       setEmotion(parsedEmotion)
+      setEmotionPlayToken((n) => n + 1)
       setResultVisible(true)
     } catch {
       if (revisionAtSubmit === contentRevisionRef.current) {
@@ -290,10 +294,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
             본문은 최대 {DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.
           </p>
           {resultVisible && emotion && (
-            <p className="emotion-result emotion-result--preview" aria-live="polite">
-              <span className="emotion-result__label">대표 감정</span>
-              <span className="emotion-result__value">{emotion}</span>
-            </p>
+            <EmotionAnimatedResultCard emotionStored={emotion} playToken={emotionPlayToken} />
           )}
           {error && (
             <p className="alert alert--error" role="alert">
@@ -355,6 +356,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           refreshToken={calendarRefresh}
         />
       )}
+      {authUser && !listLoading && diaries.length > 0 && <DiaryEmotionStats diaries={diaries} />}
       {authUser && (
         <DiaryListSection
           key={authUser.id}
