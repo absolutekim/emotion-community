@@ -1,0 +1,64 @@
+.emotion-motion-card {
+  position: relative;
+  box-sizing: border-box;
+  width: 17.5rem;
+  min-width: 17.5rem;
+  height: 8.75rem;
+  min-height: 8.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  overflow: hidden;
+}
+
+.emotion-motion-card__emoji {
+  font-size: 2.75rem;
+  line-height: 1;
+  display: block;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.emotion-motion-card__sparkle {
+  position: absolute;
+  font-size: 1.1rem;
+  line-height: 1;
+  pointer-events: none;
+  top: 50%;
+  margin-top: -1.6rem;
+}
+
+.emotion-motion-card__sparkle--left {
+  left: 2.1rem;
+}
+
+.emotion-motion-card__sparkle--right {
+  right: 2.1rem;
+}
+
+.emotion-display-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.emotion-display-static__emoji {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.emotion-stats__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.emotion-stats__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+}

@@ -1,0 +1,43 @@
+{
+  "model_id": "tojohere/goemotions-ko-xlm-roberta-base",
+  "label_order_note": "GoEmotions official order; model config id2label is LABEL_N only — fixed here.",
+  "labels": [
+    { "id": 0, "en": "admiration", "ko": "감탄", "emoji": "✨", "legacy_7": "행복", "motion": "happy" },
+    { "id": 1, "en": "amusement", "ko": "재미", "emoji": "😄", "legacy_7": "행복", "motion": "happy" },
+    { "id": 2, "en": "anger", "ko": "분노", "emoji": "😠", "legacy_7": "분노", "motion": "none" },
+    { "id": 3, "en": "annoyance", "ko": "짜증", "emoji": "😒", "legacy_7": "분노", "motion": "none" },
+    { "id": 4, "en": "approval", "ko": "동의", "emoji": "👍", "legacy_7": "중립", "motion": "none" },
+    { "id": 5, "en": "caring", "ko": "배려", "emoji": "🫶", "legacy_7": "행복", "motion": "happy" },
+    { "id": 6, "en": "confusion", "ko": "혼란", "emoji": "😕", "legacy_7": "중립", "motion": "none" },
+    { "id": 7, "en": "curiosity", "ko": "호기심", "emoji": "🧐", "legacy_7": "놀람", "motion": "none" },
+    { "id": 8, "en": "desire", "ko": "갈망", "emoji": "💫", "legacy_7": "중립", "motion": "none" },
+    { "id": 9, "en": "disappointment", "ko": "실망", "emoji": "😞", "legacy_7": "슬픔", "motion": "sad" },
+    { "id": 10, "en": "disapproval", "ko": "반대", "emoji": "👎", "legacy_7": "분노", "motion": "none" },
+    { "id": 11, "en": "disgust", "ko": "혐오", "emoji": "🤢", "legacy_7": "혐오", "motion": "none" },
+    { "id": 12, "en": "embarrassment", "ko": "당황", "emoji": "😳", "legacy_7": "중립", "motion": "none" },
+    { "id": 13, "en": "excitement", "ko": "신남", "emoji": "🤩", "legacy_7": "행복", "motion": "happy" },
+    { "id": 14, "en": "fear", "ko": "두려움", "emoji": "😨", "legacy_7": "공포", "motion": "none" },
+    { "id": 15, "en": "gratitude", "ko": "감사", "emoji": "🙏", "legacy_7": "행복", "motion": "happy" },
+    { "id": 16, "en": "grief", "ko": "비탄", "emoji": "💔", "legacy_7": "슬픔", "motion": "sad" },
+    { "id": 17, "en": "joy", "ko": "기쁨", "emoji": "😄", "legacy_7": "행복", "motion": "happy" },
+    { "id": 18, "en": "love", "ko": "사랑", "emoji": "🥰", "legacy_7": "행복", "motion": "happy" },
+    { "id": 19, "en": "nervousness", "ko": "긴장", "emoji": "😰", "legacy_7": "공포", "motion": "none" },
+    { "id": 20, "en": "optimism", "ko": "낙관", "emoji": "🙂", "legacy_7": "행복", "motion": "happy" },
+    { "id": 21, "en": "pride", "ko": "자부심", "emoji": "😌", "legacy_7": "행복", "motion": "happy" },
+    { "id": 22, "en": "realization", "ko": "깨달음", "emoji": "💡", "legacy_7": "중립", "motion": "none" },
+    { "id": 23, "en": "relief", "ko": "안도", "emoji": "😮‍💨", "legacy_7": "중립", "motion": "none" },
+    { "id": 24, "en": "remorse", "ko": "죄책감", "emoji": "😔", "legacy_7": "슬픔", "motion": "sad" },
+    { "id": 25, "en": "sadness", "ko": "슬픔", "emoji": "😢", "legacy_7": "슬픔", "motion": "sad" },
+    { "id": 26, "en": "surprise", "ko": "놀람", "emoji": "😲", "legacy_7": "놀람", "motion": "surprise" },
+    { "id": 27, "en": "neutral", "ko": "중립", "emoji": "😐", "legacy_7": "중립", "motion": "none" }
+  ],
+  "legacy_labels_7": [
+    { "ko": "공포", "emoji": "😨" },
+    { "ko": "놀람", "emoji": "😲" },
+    { "ko": "분노", "emoji": "😠" },
+    { "ko": "슬픔", "emoji": "😢" },
+    { "ko": "중립", "emoji": "😐" },
+    { "ko": "행복", "emoji": "😄" },
+    { "ko": "혐오", "emoji": "🤢" }
+  ]
+}
