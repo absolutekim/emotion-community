@@ -14,6 +14,7 @@ import {
 } from './api/community.ts'
 import type { UserResponse } from './api/auth.ts'
 import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.ts'
+import { formatCommunityDetailDateTime } from './communityListDisplay.ts'
 
 type CommunityPostListSectionProps = {
   posts: CommunityPostResponse[]
@@ -23,14 +24,7 @@ type CommunityPostListSectionProps = {
   onPostRemoved: (id: number) => void
   onAuthCleared: () => void
   focusTarget?: CommunityFocusTarget | null
-}
-
-function formatCreatedAt(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) {
-    return iso
-  }
-  return date.toLocaleString('ko-KR')
+  presentation?: 'feed' | 'detail'
 }
 
 export default function CommunityPostListSection({
@@ -41,7 +35,9 @@ export default function CommunityPostListSection({
   onPostRemoved,
   onAuthCleared,
   focusTarget = null,
+  presentation = 'feed',
 }: CommunityPostListSectionProps) {
+  const TitleTag = presentation === 'detail' ? 'h1' : 'h3'
   const appliedFocusRef = useRef<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
@@ -451,7 +447,7 @@ export default function CommunityPostListSection({
           <>
             {!comment.deleted && (
               <p className="post-comments__meta">
-                {comment.authorDisplayName} · {formatCreatedAt(comment.createdAt)}
+                {comment.authorDisplayName} · {formatCommunityDetailDateTime(comment.createdAt)}
               </p>
             )}
             <label className="field-label" htmlFor={`edit-comment-${comment.id}`}>
@@ -491,10 +487,10 @@ export default function CommunityPostListSection({
           <>
             {!comment.deleted ? (
               <p className="post-comments__meta">
-                {comment.authorDisplayName} · {formatCreatedAt(comment.createdAt)}
+                {comment.authorDisplayName} · {formatCommunityDetailDateTime(comment.createdAt)}
               </p>
             ) : (
-              <p className="post-comments__meta">{formatCreatedAt(comment.createdAt)}</p>
+              <p className="post-comments__meta">{formatCommunityDetailDateTime(comment.createdAt)}</p>
             )}
             <p
               className={
@@ -706,9 +702,9 @@ export default function CommunityPostListSection({
               </>
             ) : (
               <>
-                <h3 className="post-title">{post.title}</h3>
+                <TitleTag className="post-title">{post.title}</TitleTag>
                 <p className="post-meta">
-                  {post.authorDisplayName} · {formatCreatedAt(post.createdAt)}
+                  {post.authorDisplayName} · {formatCommunityDetailDateTime(post.createdAt)}
                 </p>
                 <p className="post-body">{post.body}</p>
                 {post.imageViewUrl && (

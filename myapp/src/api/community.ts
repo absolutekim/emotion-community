@@ -205,6 +205,10 @@ export async function fetchMyCommunityComments(): Promise<MyCommunityListResult<
 export type CommunityPostSummaryResponse = {
   id: number
   title: string
+  authorDisplayName: string
+  createdAt: string
+  /** present when the list API includes it; never fetched per row on the client */
+  commentCount?: number
 }
 
 export type CommunityPostListPage = {
