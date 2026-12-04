@@ -1,0 +1,96 @@
+name: emotion-community
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DOCKER_MYSQL_ROOT_PASSWORD:?set DOCKER_MYSQL_ROOT_PASSWORD in docker/.env}
+      MYSQL_DATABASE: emotion_community
+      MYSQL_USER: ${DOCKER_DB_USERNAME:-emotion_docker}
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:?set DOCKER_DB_PASSWORD in docker/.env}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - app
+
+  emotion:
+    build:
+      context: ..
+      dockerfile: docker/emotion/Dockerfile
+    volumes:
+      - emotion_hf_cache:/cache/huggingface
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:8000/docs >/dev/null || exit 1']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 600s
+    networks:
+      - app
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/api/Dockerfile
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/emotion_community
+      DB_USERNAME: ${DOCKER_DB_USERNAME:-emotion_docker}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:?set DOCKER_DB_PASSWORD in docker/.env}
+      EMOTION_INFERENCE_URL: http://emotion:8000
+      EMOTION_INFERENCE_CONNECT_TIMEOUT: 30s
+      EMOTION_INFERENCE_READ_TIMEOUT: 120s
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      COMMUNITY_POST_IMAGE_BUCKET: ${COMMUNITY_POST_IMAGE_BUCKET:-kim-emotion-bucket}
+      COMMUNITY_POST_IMAGE_REGION: ${COMMUNITY_POST_IMAGE_REGION:-ap-southeast-2}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      emotion:
+        condition: service_healthy
+      redis:
+        condition: service_started
+        required: false
+    networks:
+      - app
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/web/Dockerfile
+    ports:
+      - '${WEB_HOST_PORT:-9080}:80'
+    depends_on:
+      - api
+    networks:
+      - app
+
+  redis:
+    profiles:
+      - redis
+    image: redis:7.4-alpine
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    networks:
+      - app
+
+networks:
+  app:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  emotion_hf_cache:
