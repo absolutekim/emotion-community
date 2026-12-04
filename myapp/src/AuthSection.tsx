@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { consumeAuthReturnTo, OPEN_LOGIN_EVENT } from './authReturnNavigation.ts'
 import {
   fetchMe,
   login,
@@ -20,6 +22,7 @@ type AuthSectionProps = {
   authUser: UserResponse | null
   onLogoutSuccess: () => void
   onAuthChange: (user: UserResponse | null) => void
+  onAuthReadyChange?: (ready: boolean) => void
 }
 
 function headerUserLabel(user: UserResponse): string {
@@ -27,7 +30,13 @@ function headerUserLabel(user: UserResponse): string {
   return trimmed ? trimmed : user.loginId
 }
 
-export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }: AuthSectionProps) {
+export default function AuthSection({
+  authUser,
+  onLogoutSuccess,
+  onAuthChange,
+  onAuthReadyChange,
+}: AuthSectionProps) {
+  const navigate = useNavigate()
   const [session, setSession] = useState<AuthSessionState>({ kind: 'loading' })
   const [formView, setFormView] = useState<AuthFormView>('none')
 
@@ -57,14 +66,23 @@ export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }:
   }, [loadSession])
 
   useEffect(() => {
+    const onOpenLogin = () => openLogin()
+    window.addEventListener(OPEN_LOGIN_EVENT, onOpenLogin)
+    return () => window.removeEventListener(OPEN_LOGIN_EVENT, onOpenLogin)
+  }, [])
+
+  useEffect(() => {
+    if (session.kind === 'loading') {
+      onAuthReadyChange?.(false)
+      return
+    }
+    onAuthReadyChange?.(true)
     if (session.kind === 'authenticated') {
       onAuthChange(session.user)
       return
     }
-    if (session.kind === 'unauthenticated' || session.kind === 'server_error') {
-      onAuthChange(null)
-    }
-  }, [session, onAuthChange])
+    onAuthChange(null)
+  }, [session, onAuthChange, onAuthReadyChange])
 
   useEffect(() => {
     if (authUser === null) return
@@ -176,6 +194,10 @@ export default function AuthSection({ authUser, onLogoutSuccess, onAuthChange }:
       setPassword('')
       setFormError(null)
       setFormNotice(null)
+      const returnTo = consumeAuthReturnTo()
+      if (returnTo) {
+        navigate(returnTo)
+      }
       return
     }
 

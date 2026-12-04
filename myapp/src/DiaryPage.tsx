@@ -155,12 +155,14 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     setEmotion(null)
     setError(null)
     setLoading(false)
-    setSaving(false)
     contentRevisionRef.current += 1
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (authUser !== null) {
+      return
+    }
     if (!trimmed || busy) return
 
     const revisionAtSubmit = contentRevisionRef.current
@@ -241,40 +243,41 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     setSaving(true)
     setError(null)
 
-    const result = await createDiary(trimmed)
-    setSaving(false)
+    try {
+      const result = await createDiary(trimmed)
 
-    if (revisionAtSave !== contentRevisionRef.current) {
-      return
-    }
-    if (listOwnerRef.current !== ownerAtSave) {
-      return
-    }
-
-    if (!result.ok) {
-      setError(result.message ?? '일기 저장에 실패했습니다.')
-      return
-    }
-
-    setDiaries((prev) => {
-      if (prev.some((entry) => entry.id === result.data.id)) {
-        return prev
+      if (revisionAtSave !== contentRevisionRef.current) {
+        return
       }
-      return [result.data, ...prev]
-    })
-    setCalendarRefresh((n) => n + 1)
-    setContent('')
-    setResultVisible(false)
-    setEmotion(null)
-    contentRevisionRef.current += 1
+      if (listOwnerRef.current !== ownerAtSave) {
+        return
+      }
+
+      if (!result.ok) {
+        setError(result.message ?? '일기 저장에 실패했습니다.')
+        return
+      }
+
+      setDiaries((prev) => {
+        if (prev.some((entry) => entry.id === result.data.id)) {
+          return prev
+        }
+        return [result.data, ...prev]
+      })
+      setCalendarRefresh((n) => n + 1)
+      setEmotion(result.data.emotion)
+      setEmotionPlayToken((n) => n + 1)
+      setResultVisible(true)
+      setContent('')
+      contentRevisionRef.current += 1
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <main className="app-main-inner page-mypage">
       <h1 className="page-title">일기 쓰기</h1>
-      {authUser && (
-        <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
-      )}
       <div className="card card--composer">
         <form onSubmit={handleSubmit}>
           <label className="field-label" htmlFor="diary-content">
@@ -285,6 +288,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
             className="field"
             value={content}
             onChange={handleContentChange}
+            disabled={busy}
             rows={8}
             maxLength={DIARY_CONTENT_MAX_CHARS}
             placeholder="오늘 있었던 일을 편하게 적어 보세요."
@@ -293,41 +297,30 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           <p id="diary-content-limit" className="status-muted composer-hint">
             본문은 최대 {DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.
           </p>
-          {resultVisible && emotion && (
-            <EmotionAnimatedResultCard emotionStored={emotion} playToken={emotionPlayToken} />
-          )}
           {error && (
             <p className="alert alert--error" role="alert">
               {error}
             </p>
           )}
-          {authUser && (
-            <p className="composer-hint status-muted">
-              <strong className="composer-hint__label">대표 감정 확인</strong>은 저장 없이 미리보기,
-              <strong className="composer-hint__label"> 분석하고 저장</strong>은 내 일기에 남겨요.
-            </p>
-          )}
           <div className="btn-row btn-row--composer btn-row--start">
             {authUser ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-primary btn--emphasis"
-                  onClick={() => void handleSave()}
-                  disabled={!canSave}
-                >
-                  {saving ? '저장 중…' : '분석하고 저장'}
-                </button>
-                <button type="submit" className="btn btn-secondary btn--preview" disabled={!canAnalyze}>
-                  {loading ? '분석 중…' : '대표 감정 확인'}
-                </button>
-              </>
+              <button
+                type="button"
+                className="btn btn-primary btn--emphasis"
+                onClick={() => void handleSave()}
+                disabled={!canSave}
+              >
+                {saving ? '저장 중…' : '분석하고 저장'}
+              </button>
             ) : (
               <button type="submit" className="btn btn-primary" disabled={!canAnalyze}>
                 {loading ? '분석 중…' : '대표 감정 확인'}
               </button>
             )}
           </div>
+          {resultVisible && emotion && (
+            <EmotionAnimatedResultCard emotionStored={emotion} playToken={emotionPlayToken} />
+          )}
         </form>
       </div>
 
@@ -357,6 +350,12 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         />
       )}
       {authUser && !listLoading && diaries.length > 0 && <DiaryEmotionStats diaries={diaries} />}
+      {authUser && (
+        <details className="account-settings">
+          <summary className="account-settings__summary">계정 설정</summary>
+          <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
+        </details>
+      )}
       {authUser && (
         <DiaryListSection
           key={authUser.id}
