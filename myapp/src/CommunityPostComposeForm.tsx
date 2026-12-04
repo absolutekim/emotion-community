@@ -136,82 +136,93 @@ export default function CommunityPostComposeForm({ disabled, onCancel, onSuccess
   const busy = submitting || imageUploading || Boolean(disabled)
 
   return (
-    <form className="card card--composer" onSubmit={(e) => void handleSubmit(e)}>
-      <h2 className="section-title">글 올리기</h2>
-      <label className="field-label" htmlFor="community-title">
-        제목
-      </label>
-      <input
-        id="community-title"
-        className="field"
-        type="text"
-        maxLength={200}
-        value={title}
-        onChange={(e) => {
-          setTitle(e.target.value)
-          setFormError(null)
-        }}
-        disabled={busy}
-      />
-      <label className="field-label" htmlFor="community-body">
-        본문
-      </label>
-      <textarea
-        id="community-body"
-        className="field"
-        value={body}
-        onChange={(e) => {
-          setBody(e.target.value)
-          setFormError(null)
-        }}
-        rows={6}
-        disabled={busy}
-      />
-      <label className="field-label" htmlFor="community-image">
-        사진 (선택, JPEG·PNG, 최대 5MB)
-      </label>
-      <input
-        id="community-image"
-        className="field field--file"
-        type="file"
-        accept="image/jpeg,image/png"
-        disabled={busy}
-        onChange={(e) => {
-          const file = e.target.files?.[0] ?? null
-          void handleImageChange(file)
-          e.target.value = ''
-        }}
-      />
-      {imagePreviewUrl && (
-        <div className="composer-image-preview">
-          <img src={imagePreviewUrl} alt="첨부 미리보기" className="post-image post-image--preview" />
-          <div className="btn-row btn-row--start">
-            <button
-              type="button"
-              className="btn btn-secondary btn--compact"
-              onClick={handleClearImage}
-              disabled={busy}
-            >
-              사진 제거
-            </button>
-            {imageUploading && <span className="status-muted">이미지 업로드 중…</span>}
+    <form className="community-compose-form" onSubmit={(e) => void handleSubmit(e)}>
+      <div className="community-compose-form__main">
+        <label className="field-label" htmlFor="community-title">
+          제목
+        </label>
+        <input
+          id="community-title"
+          className="field field--compose-title"
+          type="text"
+          maxLength={200}
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            setFormError(null)
+          }}
+          disabled={busy}
+        />
+        <label className="field-label" htmlFor="community-body">
+          본문
+        </label>
+        <textarea
+          id="community-body"
+          className="field field--compose-body"
+          value={body}
+          onChange={(e) => {
+            setBody(e.target.value)
+            setFormError(null)
+          }}
+          rows={8}
+          disabled={busy}
+        />
+      </div>
+
+      <div className="community-compose-form__attach">
+        <label className="field-label field-label--subtle" htmlFor="community-image">
+          사진 (선택, JPEG·PNG, 최대 5MB)
+        </label>
+        <input
+          id="community-image"
+          className="field field--file field--compose-file"
+          type="file"
+          accept="image/jpeg,image/png"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null
+            void handleImageChange(file)
+            e.target.value = ''
+          }}
+        />
+        {imagePreviewUrl && (
+          <div className="composer-image-preview">
+            <img src={imagePreviewUrl} alt="첨부 미리보기" className="post-image post-image--preview" />
+            <div className="btn-row btn-row--start">
+              <button
+                type="button"
+                className="btn btn-ghost btn--compact"
+                onClick={handleClearImage}
+                disabled={busy}
+              >
+                사진 제거
+              </button>
+              {imageUploading && <span className="status-muted">이미지 업로드 중…</span>}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
       {formError && (
         <p className="alert alert--error" role="alert">
           {formError}
         </p>
       )}
-      <div className="btn-row btn-row--start">
+
+      <div className="community-compose-form__actions">
         <button
           type="submit"
-          className="btn btn-primary"
+          className="btn btn-primary btn--compose-submit"
           disabled={busy || !title.trim() || !body.trim()}
         >
           {submitting ? '올리는 중…' : '공개 글 올리기'}
         </button>
-        <button type="button" className="btn btn-secondary" onClick={handleCancelClick} disabled={submitting}>
+        <button
+          type="button"
+          className="btn btn-secondary btn--compose-cancel"
+          onClick={handleCancelClick}
+          disabled={submitting}
+        >
           취소
         </button>
       </div>

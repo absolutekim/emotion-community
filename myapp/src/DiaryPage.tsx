@@ -278,9 +278,6 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
   return (
     <main className="app-main-inner page-mypage">
       <h1 className="page-title">일기 쓰기</h1>
-      {authUser && (
-        <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
-      )}
       <div className="card card--composer">
         <form onSubmit={handleSubmit}>
           <label className="field-label" htmlFor="diary-content">
@@ -303,12 +300,6 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           {error && (
             <p className="alert alert--error" role="alert">
               {error}
-            </p>
-          )}
-          {authUser && (
-            <p className="composer-hint status-muted">
-              <strong className="composer-hint__label">분석하고 저장</strong> 한 번으로 일기에 감정 분석 결과가
-              함께 저장돼요.
             </p>
           )}
           <div className="btn-row btn-row--composer btn-row--start">
@@ -359,6 +350,12 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         />
       )}
       {authUser && !listLoading && diaries.length > 0 && <DiaryEmotionStats diaries={diaries} />}
+      {authUser && (
+        <details className="account-settings">
+          <summary className="account-settings__summary">계정 설정</summary>
+          <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
+        </details>
+      )}
       {authUser && (
         <DiaryListSection
           key={authUser.id}
