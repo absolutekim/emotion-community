@@ -1,205 +1,66 @@
 # Emotion Community
 
-**개인 일기**에는 감정 추론 결과까지 포함해 본인만 볼 수 있는 기록을 남기고, **커뮤니티**에는 공유할 글만 올립니다. 일기와 커뮤니티는 API·화면·권한을 처음부터 분리했습니다.
+**한국어 일기**를 쓰면 서버가 본문을 분석해 **대표 감정**을 정하고, 결과는 **비공개 일기**로만 저장됩니다. 저장된 감정은 **달력**과 **통계**에서 모아 볼 수 있습니다. **커뮤니티**는 일기와 별도 공간으로, 로그인 후 **글과 사진**을 올리고 댓글을 달 수 있습니다(목록·상세 읽기는 비로그인도 가능).
 
-| 공간 | 설명 |
-|------|------|
-| **마이페이지** | 본인 일기만 조회·작성·수정·삭제 (로그인 + CSRF, 감정 라벨 포함) |
-| **커뮤니티** | 공개 글·댓글 **읽기**는 비로그인 가능, **쓰기·삭제**는 로그인 + CSRF |
+| 공간 | 하는 일 |
+|------|---------|
+| **마이페이지** | 일기 작성·수정·삭제, 감정 분석 후 저장, 달력·통계 |
+| **커뮤니티** | 공개 글·댓글·사진(S3), 페이지 번호로 목록 이동 |
 
-감정 분석: **`tojohere/goemotions-ko-xlm-roberta-base`** (28개 세부 감정 → 한국어 이름 저장, `ai/emotion_labels.json`). 예전 7분류(`행복` 등)로 저장된 일기는 조회·집계 시 문자열 그대로 유지됩니다.
+감정 라벨은 **`tojohere/goemotions-ko-xlm-roberta-base`**로 **28가지 세부 감정**(기쁨·감사·안도 등)을 구분해 저장합니다. 일기 문장에 맞는 표현을 고르기 위해 7분류보다 세분화한 라벨 체계를 씁니다. 예전 7분류(`행복` 등)로 저장된 일기는 조회·집계 시 그대로 표시됩니다.
 
 ---
 
-## 구조 (개발 시)
+## 실행 방법
+
+**한 번에 띄우기 (권장):** [docker/README.md](docker/README.md) — 브라우저는 `http://localhost:9080` 하나로 접속하고, `/api`는 컨테이너 내부에서 Spring으로 전달됩니다.
+
+**개발용 (터미널 4개):** MySQL → Python 추론(`ai/`, `:8000`) → Spring Boot(`backend/`, `:8080`) → React(`myapp/`, `:5173`, `/api`는 Vite가 8080으로 프록시).  
+`DB_PASSWORD` 등 환경 변수와 Flyway 마이그레이션, 선택 기능(S3·Redis)은 [docker/README.md](docker/README.md)와 아래 **선택 기능**을 참고하세요.
 
 ```mermaid
 flowchart LR
   subgraph client [브라우저]
-    UI[React + Vite\n:5173]
+    UI[React + Vite]
   end
-  subgraph api [Spring Boot\n:8080]
-    API[REST + Security\n세션·CSRF·Flyway]
+  subgraph api [Spring Boot]
+    API[REST · 세션 · CSRF]
   end
-  subgraph data [데이터]
-    DB[(MySQL\n:3306\nemotion_community)]
+  subgraph data [MySQL]
+    DB[(일기 · 커뮤니티)]
   end
-  subgraph ai [선택 기동]
-    PY[FastAPI 추론\n:8000]
+  subgraph ai [선택]
+    PY[FastAPI 감정 추론]
   end
-  subgraph optional [선택 기능]
-    S3[(AWS S3)]
-    RD[(Redis\n:6380 E2E)]
-  end
-  UI -->|"/api" 프록시| API
+  UI --> API
   API --> DB
-  API -->|EMOTION_INFERENCE_URL| PY
-  API -.->|프로필 + 자격증명| S3
-  API -.->|spring.profiles.active=redis| RD
+  API --> PY
 ```
 
-| 구성 | 버전·경로 (저장소 기준) |
-|------|-------------------------|
-| Frontend | React 19, TypeScript, Vite — `myapp/` |
-| Backend | Java **25**, Spring Boot **4.1.1** — `backend/pom.xml` |
-| AI | Python **3.12** 권장 — `ai/requirements.txt` |
-| DB | MySQL (로컬 **3306**, 스키마 `emotion_community`) |
-
----
-
-## 기본 실행 (Windows PowerShell)
-
-**목표:** 처음 클론한 환경에서 MySQL → Python 추론 → Spring → React 순으로 기동하고, **일기 한 건을 분석·저장**합니다.  
-**시작 위치:** 저장소 루트 (`emotion-community`).  
-**Docker Compose로 한 번에 띄우기:** [docker/README.md](docker/README.md) — 기본 접속 `http://localhost:9080` (아래 터미널 3개 방식과 별도).
-
-### 0. MySQL (개발 DB)
-
-1. MySQL이 `localhost:3306`에서 동작하는지 확인합니다.
-2. 개발용 스키마와 계정을 준비합니다 (이름은 환경에 맞게 조정).
-
-```sql
-CREATE DATABASE IF NOT EXISTS emotion_community
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
--- 계정·GRANT는 로컬 정책에 맞게 생성
-```
-
-Spring Boot **첫 기동 시** Flyway가 `backend/src/main/resources/db/migration` (V1–V9)을 적용합니다.
-
-### 1. 터미널 — Python 감정 추론 (`127.0.0.1:8000`)
-
-```powershell
-Set-Location .\ai
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python api_server.py
-```
-
-- 기본 호스트·포트: `api_server.py`의 `--host 127.0.0.1`, `--port 8000`
-- 첫 기동 시 Hugging Face에서 모델 가중치를 내려받을 수 있습니다.
-
-### 2. 터미널 — Spring Boot API (`http://localhost:8080`)
-
-`backend/src/main/resources/application.properties`와 환경 변수:
-
-| 환경 변수 | 설정 키 | 기본·예시 |
-|-----------|---------|-----------|
-| `DB_URL` | `spring.datasource.url` | `jdbc:mysql://localhost:3306/emotion_community` |
-| `DB_USERNAME` | `spring.datasource.username` | `<your-mysql-user>` (기본값 `emotion_kim`) |
-| `DB_PASSWORD` | `spring.datasource.password` | **필수** — properties에 기본값 없음 |
-| `EMOTION_INFERENCE_URL` | `emotion.inference.base-url` | `http://127.0.0.1:8000` |
-
-`DB_PASSWORD`를 설정하지 않으면 Spring 기동이 즉시 실패하며, 메시지에 필요한 환경 변수 이름만 안내합니다(비밀번호 값은 출력하지 않음).
-
-```powershell
-$env:DB_URL = 'jdbc:mysql://localhost:3306/emotion_community'
-$env:DB_USERNAME = '<your-mysql-user>'
-$env:DB_PASSWORD = '<your-mysql-password>'
-Set-Location .\backend
-.\mvnw.cmd spring-boot:run
-```
-
-백엔드 단위·통합 테스트(`.\mvnw.cmd test`)는 **개발 DB가 아니라** `TEST_DB_*`로만 연결합니다 — [test-mysql-windows.md](backend/docs/test-mysql-windows.md).
-
-기본 프로필: **인메모리 HttpSession** (Redis 불필요).
-
-### 3. 터미널 — React (`http://localhost:5173`)
-
-```powershell
-Set-Location .\myapp
-npm install
-npm run dev
-```
-
-`myapp/vite.config.js`가 `/api`를 `http://localhost:8080`으로 프록시합니다.
-
-### 4. 브라우저 — 일기 분석·저장
-
-1. `http://localhost:5173` 접속 → 회원가입 또는 로그인.
-2. **마이페이지**에서 일기 본문 입력.
-3. **대표 감정 확인** → `POST /api/emotions/analyze` (화면만 갱신, DB 미저장).
-4. **분석하고 저장** → `POST /api/diaries` (동일 본문이면 세션 미리보기 캐시로 추론 **1회** — 아래 검증 ② 참고).
+| 구성 | 위치 |
+|------|------|
+| Frontend | `myapp/` — React 19, TypeScript, Vite |
+| Backend | `backend/` — Java 25, Spring Boot 4.1.1 |
+| AI | `ai/` — Python 3.12, FastAPI |
+| Docker | `docker/` — Compose, nginx |
 
 ---
 
 ## 선택 기능
 
-기본 일기·커뮤니티 실행에는 **필요하지 않습니다.**
-
-### S3 게시글 사진 첨부
-
-Spring에 S3 클라이언트가 필요합니다. `application.properties` 키와 환경 변수:
-
-| 환경 변수 | 설정 키 | 예시 (자리표시자) |
-|-----------|---------|-------------------|
-| `COMMUNITY_POST_IMAGE_BUCKET` | `community.post-image.bucket` | `<your-bucket-name>` |
-| `COMMUNITY_POST_IMAGE_REGION` | `community.post-image.region` | `ap-southeast-2` |
-| (AWS SDK 기본 체인) | — | `AWS_PROFILE=<your-profile>` 또는 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` |
-
-로컬 Vite(`5173`) 또는 Docker 웹(`9080`)에서 presigned **PUT**이 되려면 버킷 **CORS**에 해당 Origin이 있어야 합니다.  
-참고: [`scripts/s3-cors-localhost.json`](scripts/s3-cors-localhost.json), `scripts/verify-s3-cors-preflight.ps1`. Docker에서 S3 연결은 [docker/README.md](docker/README.md) 의 **S3 (게시글 사진)** 절.
-
-### Redis 세션 공유 (두 Spring 인스턴스 E2E)
-
-| 항목 | 값 |
-|------|-----|
-| 테스트용 Redis | `127.0.0.1:6380` — `backend/scripts/start-redis-e2e.ps1` + `redis-e2e.conf` |
-| Spring 프로필 | `SPRING_PROFILES_ACTIVE=redis` (`application-redis.properties`, 기본 `REDIS_PORT=6380`) |
-| E2E 진단 API | `SPRING_PROFILES_ACTIVE=redis,redis-e2e` → `app.dev-diagnostics=true` |
-| 검증 스크립트 | `backend/scripts/verify-redis-session-share.ps1` (기본 A `8081`, B `8082`) |
-
-시스템 Redis가 `6379`에서 돌아가도 E2E는 **6380** 인스턴스를 쓰도록 분리되어 있습니다.
+- **게시글 사진:** AWS S3 presigned URL. 버킷 CORS에 `5173`·`9080` Origin — [scripts/s3-cors-localhost.json](scripts/s3-cors-localhost.json), [docker/README.md](docker/README.md).
+- **Redis 세션:** `spring.profiles.active=redis`, E2E용 Redis `127.0.0.1:6380` — `backend/scripts/verify-redis-session-share.ps1`.
 
 ---
 
-## 검증 근거 (수치와 조건)
+## 검증·테스트 (요약)
 
-자동 테스트는 **CI의 빈 MySQL**에서 실행됩니다. Windows에서 `.\mvnw.cmd test`는 [테스트 DB 가이드](backend/docs/test-mysql-windows.md)의 `emotion_community_test`가 필요하며, **CI 통과와 별도**입니다.
-
-### ① 커뮤니티 목록 SQL — 게시글 많을 때 N+1 완화
-
-| | 내용 |
-|---|------|
-| **관찰** | 공개 게시글 **약 18건**·로그인 뷰어 기준, 목록 1회 조회 시 Hibernate `prepareStatementCount`가 과거 N+1 방식 **약 20회 → 약 4회** 수준으로 줄었음 (개발 DB에서 Hibernate 통계로 측정). |
-| **자동 회귀** | `backend/src/test/java/.../CommunityPostListSqlCountTest.java` — `listPublicUsesBoundedStatementCountForViewer`: 테스트 DB에 게시글 **3건 이상** 시드 후 `listPublic` 1회, **`prepareStatementCount ≤ 6`**. |
-| **HTTP 수동** | `backend/scripts/measure-list-api.ps1` — `GET /api/community/posts` 지연(게시글 수는 응답 건수로 출력). |
-
-### ② 일기 미리보기 후 저장 — 추론 호출 2→1회
-
-| | 내용 |
-|---|------|
-| **조건** | 로그인 사용자, 동일 본문으로 `POST /api/emotions/analyze` 후 곧바로 같은 본문으로 `POST /api/diaries`, 미리보기 TTL 내·본문 해시 일치. |
-| **기대** | Python 추론 **총 1회** (미리보기 1회, 저장 시 캐시 재사용). |
-| **자동 회귀** | `DiaryEmotionPreviewFlowTest#previewThenSaveSameBodyCallsInferenceOnce` (`@MockitoBean`으로 `EmotionInferenceService` 호출 횟수 검증). |
-| **HTTP 수동** | `backend/scripts/measure-emotion-preview-save.ps1` — `redis-e2e`가 아닐 때는 dev 카운터 없이 저장 지연만; **redis-e2e** 프로필에서는 `GET /api/dev/emotion-inference-call-count`로 Δ 확인. |
-
-### ③ Redis 두 서버 — 세션·미리보기·로그아웃
-
-| | 내용 |
-|---|------|
-| **조건** | Redis `127.0.0.1:6380`, Spring A/B 각각 `redis,redis-e2e`, 동일 세션 쿠키로 A에서 로그인·미리보기 후 B에서 같은 본문 저장, B에서 로그아웃. |
-| **기대** | 추론 카운터 **ΔA=1, ΔB=0**, 저장 감정 = 미리보기 감정, B 로그아웃 후 A의 `GET /api/auth/me` → **401**. |
-| **스크립트** | `backend/scripts/verify-redis-session-share.ps1` |
-| **관련 테스트** | `DevDiagnosticsRedisProfileTest` (일반 `redis`만일 때 dev 카운터 **404**), `DevDiagnosticsExposureTest` |
-
----
-
-## 테스트·CI
-
-| 구분 | 실행 방법 | DB |
-|------|-----------|-----|
-| **GitHub Actions** | `main` push·PR — workflow `.github/workflows/ci.yml` | Job마다 빈 MySQL 8.4 컨테이너 `emotion_community_test` |
-| **Windows 로컬 백엔드** | `backend`에서 `.\mvnw.cmd test` | `emotion_community_test` + `emotion_test` — [test-mysql-windows.md](backend/docs/test-mysql-windows.md) |
-| **프론트** | `myapp`에서 `npm run test`, `npm run typecheck`, `npm run build` | 없음 |
-
-`mvn test`는 개발 DB `emotion_community`에 연결하지 않습니다 (`DB_URL`이 있어도 테스트 전용 URL만 사용).
-
----
-
-## Docker Compose (선택)
-
-실행·종료·Redis·S3·검증 절차는 **[docker/README.md](docker/README.md)** 에만 정리했습니다.
+| 항목 | 확인 내용 |
+|------|-----------|
+| **CI** | `main` push·PR — Backend(MySQL 8.4 + 전체 `mvn test`), Frontend(`npm test`, typecheck, build) |
+| **일기 미리보기→저장** | 동일 본문이면 추론 1회 재사용 — `DiaryEmotionPreviewFlowTest` |
+| **커뮤니티 목록** | 뷰어별 조회 시 SQL `prepareStatement` 상한 회귀 — `CommunityPostListSqlCountTest` |
+| **로컬 백엔드 테스트** | 개발 DB가 아닌 `emotion_community_test`만 사용 — [backend/docs/test-mysql-windows.md](backend/docs/test-mysql-windows.md) |
 
 ---
 
@@ -207,12 +68,9 @@ Spring에 S3 클라이언트가 필요합니다. `application.properties` 키와
 
 ```
 emotion-community/
-├── ai/                 # FastAPI 감정 추론 (:8000)
-├── backend/            # Spring Boot API (:8080), Flyway, scripts/
-├── docker/             # docker-compose, Dockerfile, Docker 전용 README
-├── myapp/              # React + Vite (:5173)
-├── scripts/            # S3 CORS 등 공용 스크립트
-└── .github/workflows/  # CI
+├── ai/          # 감정 추론 API
+├── backend/     # Spring API, Flyway, 스크립트
+├── docker/      # Compose · 실행 안내
+├── myapp/       # React UI
+└── scripts/     # S3 CORS 등
 ```
-
-상세 API·권한 표는 이전 README 절을 참고할 수 있으며, 일기 분석 시퀀스는 `EmotionController` → `EmotionInferenceService` → `ai/api_server.py`, 저장은 `DiaryService`가 담당합니다.
