@@ -1,7 +1,7 @@
 # Docker Compose (Windows)
 
 `origin/main` 기준 한 번에 **웹(nginx) · Spring API · FastAPI 감정 추론 · MySQL** 을 띄웁니다.  
-브라우저는 **하나의 주소**(`http://localhost:9080` 기본)만 열면 되고, `/api` 는 nginx가 `api:8080` 으로 전달합니다.
+브라우저는 **하나의 주소**(`http://localhost:9080` 기본)만 열면 되고, `/api` 는 nginx가 `api:8080` 으로 전달합니다. 웹 포트는 **이 PC 시연용**으로 `127.0.0.1`에만 바인딩됩니다 (`127.0.0.1:${WEB_HOST_PORT:-9080}:80`).
 
 로컬 개발 MySQL(`localhost:3306`)·Windows Credential Vault 등 **호스트 DB 자격 증명은 사용·변경하지 않습니다.** Docker 전용 DB·볼륨만 씁니다.
 
