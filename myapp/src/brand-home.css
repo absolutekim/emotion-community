@@ -1,0 +1,142 @@
+/* Brand mark + home scene (day / night via .app-shell[data-theme]) */
+
+.app-shell[data-theme='day'] {
+  --ec-brand-sun: #e8882e;
+  --ec-brand-moon: #e5b457;
+  --ec-home-horizon-fill: color-mix(in srgb, #8fa898 28%, transparent);
+  --ec-home-horizon-stroke: #7d9a87;
+  --ec-home-glow-strong: #f4c49a;
+  --ec-home-glow-soft: #fde8d4;
+  --ec-home-bg-accent: #faf6ef;
+}
+
+.app-shell[data-theme='night'] {
+  --ec-brand-sun: #e8882e;
+  --ec-brand-moon: #e8b85c;
+  --ec-home-horizon-fill: color-mix(in srgb, #3d5a6e 35%, transparent);
+  --ec-home-horizon-stroke: color-mix(in srgb, #6b8ba8 55%, #1a2838);
+  --ec-home-glow-strong: #c9daf0;
+  --ec-home-glow-soft: #8aa4c4;
+  --ec-home-bg-accent: #070b12;
+}
+
+.app-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.brand-mark {
+  flex-shrink: 0;
+  width: 1.65rem;
+  height: auto;
+  color: var(--ec-accent);
+}
+
+.app-shell[data-theme='day'] .brand-mark__moon,
+.app-shell[data-theme='night'] .brand-mark__sun,
+.app-shell[data-theme='night'] .brand-mark__sun-rays {
+  display: none;
+}
+
+.app-header__brand-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .app-header__brand-text {
+    font-size: 0.86rem;
+  }
+
+  .brand-mark {
+    width: 1.45rem;
+  }
+}
+
+.home-page {
+  position: relative;
+  isolation: isolate;
+}
+
+.home-page__inner {
+  position: relative;
+  z-index: 1;
+}
+
+.home-hero {
+  position: relative;
+}
+
+.home-brand-scene {
+  pointer-events: none;
+  z-index: 0;
+}
+
+@media (min-width: 481px) {
+  .home-hero .home-brand-scene {
+    position: absolute;
+    top: -0.5rem;
+    right: -0.75rem;
+    width: min(78%, 19rem);
+    max-height: 11rem;
+    opacity: 0.92;
+  }
+}
+
+.home-brand-scene__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.app-shell[data-theme='day'] .home-brand-scene__wash--night,
+.app-shell[data-theme='day'] .home-brand-scene__moon-detail {
+  display: none;
+}
+
+.app-shell[data-theme='night'] .home-brand-scene__wash:not(.home-brand-scene__wash--night),
+.app-shell[data-theme='night'] .home-brand-scene__sun-detail {
+  display: none;
+}
+
+.home-page .home-hero__title,
+.home-page .home-hero__lead,
+.home-page .home-cards {
+  position: relative;
+  z-index: 1;
+}
+
+.home-page .home-hero .home-brand-scene {
+  z-index: 0;
+}
+
+.home-page .home-hero__title {
+  text-align: left;
+  max-width: 14rem;
+  padding-top: 0.15rem;
+}
+
+.home-page .home-hero__lead {
+  text-align: left;
+  max-width: 16rem;
+  margin-bottom: 1.35rem;
+}
+
+@media (max-width: 480px) {
+  .home-hero .home-brand-scene {
+    position: relative;
+    width: min(100%, 17.5rem);
+    max-height: 8.5rem;
+    margin: 0.15rem 0 1.1rem;
+    right: auto;
+    top: auto;
+    opacity: 0.88;
+  }
+}
+
+.brand-mark__spine {
+  stroke: var(--ec-text);
+}

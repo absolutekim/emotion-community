@@ -18,11 +18,15 @@ type AuthSessionState =
 
 type AuthFormView = 'none' | 'login' | 'signup'
 
+export type AuthSessionKind = AuthSessionState['kind']
+
 type AuthSectionProps = {
   authUser: UserResponse | null
   onLogoutSuccess: () => void
   onAuthChange: (user: UserResponse | null) => void
   onAuthReadyChange?: (ready: boolean) => void
+  onSessionKindChange?: (kind: AuthSessionKind) => void
+  onRegisterRetry?: (retry: () => void) => void
 }
 
 function headerUserLabel(user: UserResponse): string {
@@ -35,6 +39,8 @@ export default function AuthSection({
   onLogoutSuccess,
   onAuthChange,
   onAuthReadyChange,
+  onSessionKindChange,
+  onRegisterRetry,
 }: AuthSectionProps) {
   const navigate = useNavigate()
   const [session, setSession] = useState<AuthSessionState>({ kind: 'loading' })
@@ -70,6 +76,16 @@ export default function AuthSection({
     window.addEventListener(OPEN_LOGIN_EVENT, onOpenLogin)
     return () => window.removeEventListener(OPEN_LOGIN_EVENT, onOpenLogin)
   }, [])
+
+  useEffect(() => {
+    onSessionKindChange?.(session.kind)
+  }, [session.kind, onSessionKindChange])
+
+  useEffect(() => {
+    onRegisterRetry?.(() => {
+      void loadSession()
+    })
+  }, [loadSession, onRegisterRetry])
 
   useEffect(() => {
     if (session.kind === 'loading') {
@@ -231,18 +247,8 @@ export default function AuthSection({
     return <span className="status-muted" aria-busy="true">계정 확인 중…</span>
   }
 
-  if (session.kind === 'server_error') {
-    return (
-      <>
-        <p className="alert alert--error" role="alert">
-          인증 서버에 연결할 수 없습니다.
-        </p>
-        <button type="button" className="btn btn-ghost" onClick={() => void loadSession()}>
-          다시 시도
-        </button>
-      </>
-    )
-  }
+  const showGuestAuth =
+    session.kind === 'unauthenticated' || session.kind === 'server_error'
 
   return (
     <>
@@ -282,7 +288,7 @@ export default function AuthSection({
         )}
       </div>
 
-      {formView === 'login' && session.kind !== 'authenticated' && (
+      {formView === 'login' && showGuestAuth && (
         <form className="auth-panel" onSubmit={(e) => void handleLoginSubmit(e)}>
           <h2 className="auth-panel__title">로그인</h2>
           {formNotice && (
@@ -334,7 +340,7 @@ export default function AuthSection({
         </form>
       )}
 
-      {formView === 'signup' && session.kind !== 'authenticated' && (
+      {formView === 'signup' && showGuestAuth && (
         <form className="auth-panel" onSubmit={(e) => void handleSignupSubmit(e)}>
           <h2 className="auth-panel__title">회원가입</h2>
           <label className="field-label" htmlFor="auth-signup-id">
