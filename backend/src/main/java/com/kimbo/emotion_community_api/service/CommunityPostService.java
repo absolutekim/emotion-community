@@ -3,9 +3,11 @@ package com.kimbo.emotion_community_api.service;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -36,6 +38,7 @@ public class CommunityPostService {
 	private final CommunityPostRecommendRepository communityPostRecommendRepository;
 	private final UserRepository userRepository;
 	private final CommunityPostImageService communityPostImageService;
+	private final TodayEmotionPublicDisplayService todayEmotionPublicDisplayService;
 	private final EntityManager entityManager;
 
 	public CommunityPostService(
@@ -43,11 +46,13 @@ public class CommunityPostService {
 			CommunityPostRecommendRepository communityPostRecommendRepository,
 			UserRepository userRepository,
 			CommunityPostImageService communityPostImageService,
+			TodayEmotionPublicDisplayService todayEmotionPublicDisplayService,
 			EntityManager entityManager) {
 		this.communityPostRepository = communityPostRepository;
 		this.communityPostRecommendRepository = communityPostRecommendRepository;
 		this.userRepository = userRepository;
 		this.communityPostImageService = communityPostImageService;
+		this.todayEmotionPublicDisplayService = todayEmotionPublicDisplayService;
 		this.entityManager = entityManager;
 	}
 
@@ -138,12 +143,17 @@ public class CommunityPostService {
 			return new CommunityPostListPageResponse(
 					List.of(), pageNumber < totalPages, null, pageNumber, pageSize, totalCount, totalPages);
 		}
+		Set<Long> authorIds = page.stream()
+				.map(post -> post.getAuthor().getId())
+				.collect(Collectors.toCollection(HashSet::new));
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
 		List<CommunityPostSummaryResponse> items = page.stream()
 				.map(post -> new CommunityPostSummaryResponse(
 						post.getId(),
 						post.getTitle(),
 						NicknamePolicy.publicDisplayName(post.getAuthor()),
-						post.getCreatedAt()))
+						post.getCreatedAt(),
+						todayEmotionPublicDisplayService.authorTodayEmotionForApi(post.getAuthor(), todayEmotions)))
 				.toList();
 		boolean hasMore = pageNumber < totalPages;
 		return new CommunityPostListPageResponse(
@@ -217,6 +227,8 @@ public class CommunityPostService {
 	private CommunityPostResponse toResponse(CommunityPost post, long recommendCount, boolean recommendedByMe) {
 		User author = post.getAuthor();
 		String imageViewUrl = communityPostImageService.presignViewUrl(post.getImageObjectKey());
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService
+				.resolveAuthorTodayEmotions(Set.of(author.getId()));
 		return new CommunityPostResponse(
 				post.getId(),
 				post.getTitle(),
@@ -226,6 +238,7 @@ public class CommunityPostService {
 				post.getCreatedAt(),
 				recommendCount,
 				recommendedByMe,
-				imageViewUrl);
+				imageViewUrl,
+				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions));
 	}
 }

@@ -16,6 +16,7 @@ import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.LoginRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
 import com.kimbo.emotion_community_api.dto.UpdateNicknameRequest;
+import com.kimbo.emotion_community_api.dto.UpdateTodayEmotionPublicRequest;
 import com.kimbo.emotion_community_api.dto.UserResponse;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
 import com.kimbo.emotion_community_api.entity.User;
@@ -108,7 +109,23 @@ public class AuthService {
 		return toUserResponse(user);
 	}
 
-	private static UserResponse toUserResponse(User user) {
-		return new UserResponse(user.getId(), user.getLoginId(), user.getNickname());
+
+	@Transactional
+	public UserResponse updateTodayEmotionPublic(UpdateTodayEmotionPublicRequest request) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !(authentication.getPrincipal() instanceof AppUserDetails principal)) {
+			throw new BadCredentialsException("Not authenticated");
+		}
+		User user = userRepository.findById(principal.getUser().getId())
+				.orElseThrow(() -> new BadCredentialsException("Not authenticated"));
+		user.setTodayEmotionPublic(request.enabled());
+		return toUserResponse(user);
+	}
+
+	private UserResponse toUserResponse(User user) {
+		User resolved = userRepository.findById(user.getId()).orElse(user);
+		return new UserResponse(
+				resolved.getId(), resolved.getLoginId(), resolved.getNickname(), resolved.isTodayEmotionPublic());
 	}
 }

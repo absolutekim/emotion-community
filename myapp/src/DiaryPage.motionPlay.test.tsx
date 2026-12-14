@@ -31,7 +31,7 @@ vi.mock('./CommunityReplyNotificationsSection.tsx', () => ({ default: () => null
 vi.mock('./MyCommunityActivitySection.tsx', () => ({ default: () => null }))
 vi.mock('./DiaryEmotionStats.tsx', () => ({ default: () => null }))
 
-const authUser: UserResponse = { id: 1, loginId: 'motion_test', nickname: 'T' }
+const authUser: UserResponse = { id: 1, loginId: 'motion_test', nickname: 'T', todayEmotionPublic: false }
 
 describe('DiaryPage motion playToken (login save-only)', () => {
   beforeEach(() => {

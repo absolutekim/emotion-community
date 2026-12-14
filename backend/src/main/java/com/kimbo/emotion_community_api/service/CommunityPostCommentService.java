@@ -1,7 +1,11 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,16 +32,19 @@ public class CommunityPostCommentService {
 	private final CommunityPostRepository postRepository;
 	private final UserRepository userRepository;
 	private final CommunityReplyNotificationService replyNotificationService;
+	private final TodayEmotionPublicDisplayService todayEmotionPublicDisplayService;
 
 	public CommunityPostCommentService(
 			CommunityPostCommentRepository commentRepository,
 			CommunityPostRepository postRepository,
 			UserRepository userRepository,
-			CommunityReplyNotificationService replyNotificationService) {
+			CommunityReplyNotificationService replyNotificationService,
+			TodayEmotionPublicDisplayService todayEmotionPublicDisplayService) {
 		this.commentRepository = commentRepository;
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.replyNotificationService = replyNotificationService;
+		this.todayEmotionPublicDisplayService = todayEmotionPublicDisplayService;
 	}
 
 	@Transactional(readOnly = true)
@@ -45,8 +52,14 @@ public class CommunityPostCommentService {
 		if (!postRepository.existsById(postId)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
-		return commentRepository.findByPost_IdOrderByCreatedAtAscIdAsc(postId).stream()
-				.map(this::toResponse)
+		List<CommunityPostComment> comments = commentRepository.findByPost_IdOrderByCreatedAtAscIdAsc(postId);
+		Set<Long> authorIds = comments.stream()
+				.filter(comment -> !comment.isDeleted())
+				.map(comment -> comment.getAuthor().getId())
+				.collect(Collectors.toCollection(HashSet::new));
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
+		return comments.stream()
+				.map(comment -> toResponse(comment, todayEmotions))
 				.toList();
 	}
 
@@ -69,7 +82,8 @@ public class CommunityPostCommentService {
 		if (parent != null) {
 			replyNotificationService.createForReplyIfNeeded(parent, saved);
 		}
-		return toResponse(saved);
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(author.getId()));
+		return toResponse(saved, todayEmotions);
 	}
 
 	private CommunityPostComment resolveParentForNewComment(Long parentId, CommunityPost post) {
@@ -100,7 +114,9 @@ public class CommunityPostCommentService {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		comment.updateBody(body);
-		return toResponse(comment);
+		long authorId = comment.getAuthor().getId();
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(authorId));
+		return toResponse(comment, todayEmotions);
 	}
 
 	@Transactional
@@ -114,7 +130,7 @@ public class CommunityPostCommentService {
 		commentRepository.delete(comment);
 	}
 
-	private CommunityPostCommentResponse toResponse(CommunityPostComment comment) {
+	private CommunityPostCommentResponse toResponse(CommunityPostComment comment, Map<Long, String> todayEmotions) {
 		Long parentId = comment.getParent() == null ? null : comment.getParent().getId();
 		if (comment.isDeleted()) {
 			return new CommunityPostCommentResponse(
@@ -125,7 +141,8 @@ public class CommunityPostCommentService {
 					0L,
 					"",
 					comment.getCreatedAt(),
-					true);
+				true,
+				null);
 		}
 		User author = comment.getAuthor();
 		return new CommunityPostCommentResponse(
@@ -136,6 +153,7 @@ public class CommunityPostCommentService {
 				author.getId(),
 				NicknamePolicy.publicDisplayName(author),
 				comment.getCreatedAt(),
-				false);
+				false,
+				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions));
 	}
 }

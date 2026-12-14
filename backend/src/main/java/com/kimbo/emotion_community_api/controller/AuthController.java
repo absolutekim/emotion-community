@@ -16,6 +16,7 @@ import com.kimbo.emotion_community_api.dto.CsrfResponse;
 import com.kimbo.emotion_community_api.dto.LoginRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
 import com.kimbo.emotion_community_api.dto.UpdateNicknameRequest;
+import com.kimbo.emotion_community_api.dto.UpdateTodayEmotionPublicRequest;
 import com.kimbo.emotion_community_api.dto.UserResponse;
 import com.kimbo.emotion_community_api.security.CsrfGuard;
 import com.kimbo.emotion_community_api.service.AuthService;
@@ -69,6 +70,14 @@ public class AuthController {
 			HttpServletRequest httpRequest) {
 		CsrfGuard.requireMatchingHeader(httpRequest);
 		return authService.updateNickname(request);
+	}
+
+	@PatchMapping("/today-emotion-public")
+	public UserResponse updateTodayEmotionPublic(
+			@RequestBody UpdateTodayEmotionPublicRequest request,
+			HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		return authService.updateTodayEmotionPublic(request);
 	}
 
 	@PostMapping("/logout")

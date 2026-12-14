@@ -2,6 +2,9 @@ export type UserResponse = {
   id: number
   loginId: string
   nickname: string | null
+  todayEmotionPublic: boolean
+  avatarViewUrl?: string | null
+  backgroundViewUrl?: string | null
 }
 
 export type CsrfResponse = {
@@ -134,6 +137,34 @@ export async function login(
       ok: false,
       status: response.status,
       message: message ?? '로그인에 실패했습니다.',
+    }
+  } catch {
+    return { ok: false, status: 0, message: '서버에 연결할 수 없습니다.' }
+  }
+}
+
+export async function updateTodayEmotionPublic(
+  enabled: boolean,
+): Promise<AuthActionResult<UserResponse>> {
+  try {
+    const csrf = await fetchCsrf()
+    const response = await fetch('/api/auth/today-emotion-public', {
+      method: 'PATCH',
+      credentials,
+      headers: {
+        'Content-Type': 'application/json',
+        [csrf.headerName]: csrf.token,
+      },
+      body: JSON.stringify({ enabled }),
+    })
+    if (response.ok) {
+      return { ok: true, data: (await response.json()) as UserResponse }
+    }
+    const message = await readMessage(response)
+    return {
+      ok: false,
+      status: response.status,
+      message: message ?? '공개 설정 저장에 실패했습니다.',
     }
   } catch {
     return { ok: false, status: 0, message: '서버에 연결할 수 없습니다.' }

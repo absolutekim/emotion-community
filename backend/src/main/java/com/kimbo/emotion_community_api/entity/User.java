@@ -26,6 +26,10 @@ public class User {
 	@Column(name = "nickname", length = 20)
 	private String nickname;
 
+	
+	@Column(name = "today_emotion_public", nullable = false)
+	private boolean todayEmotionPublic = false;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt = Instant.now();
 
@@ -55,6 +59,15 @@ public class User {
 
 	public String getNickname() {
 		return nickname;
+	}
+
+	
+	public boolean isTodayEmotionPublic() {
+		return todayEmotionPublic;
+	}
+
+	public void setTodayEmotionPublic(boolean todayEmotionPublic) {
+		this.todayEmotionPublic = todayEmotionPublic;
 	}
 
 	public void setNickname(String nickname) {

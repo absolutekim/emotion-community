@@ -15,6 +15,7 @@ import {
 import type { UserResponse } from './api/auth.ts'
 import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.ts'
 import { formatCommunityDetailDateTime } from './communityListDisplay.ts'
+import AuthorCommunityMeta from './AuthorCommunityMeta.tsx'
 
 type CommunityPostListSectionProps = {
   posts: CommunityPostResponse[]
@@ -447,7 +448,16 @@ export default function CommunityPostListSection({
           <>
             {!comment.deleted && (
               <p className="post-comments__meta">
-                {comment.authorDisplayName} · {formatCommunityDetailDateTime(comment.createdAt)}
+                <AuthorCommunityMeta
+                  displayName={comment.authorDisplayName}
+                  authorTodayEmotion={comment.authorTodayEmotion}
+                  avatarUrl={comment.authorAvatarViewUrl}
+                  trailing={
+                    <span className="author-community-meta__time">
+                      · {formatCommunityDetailDateTime(comment.createdAt)}
+                    </span>
+                  }
+                />
               </p>
             )}
             <label className="field-label" htmlFor={`edit-comment-${comment.id}`}>
@@ -487,7 +497,16 @@ export default function CommunityPostListSection({
           <>
             {!comment.deleted ? (
               <p className="post-comments__meta">
-                {comment.authorDisplayName} · {formatCommunityDetailDateTime(comment.createdAt)}
+                <AuthorCommunityMeta
+                  displayName={comment.authorDisplayName}
+                  authorTodayEmotion={comment.authorTodayEmotion}
+                  avatarUrl={comment.authorAvatarViewUrl}
+                  trailing={
+                    <span className="author-community-meta__time">
+                      · {formatCommunityDetailDateTime(comment.createdAt)}
+                    </span>
+                  }
+                />
               </p>
             ) : (
               <p className="post-comments__meta">{formatCommunityDetailDateTime(comment.createdAt)}</p>
@@ -499,7 +518,7 @@ export default function CommunityPostListSection({
             >
               {comment.body}
             </p>
-            <div className="btn-row btn-row--start">
+            <div className="btn-row btn-row--start post-comments__actions">
               {authUser !== null && !comment.deleted && (
                 <button
                   type="button"
@@ -532,7 +551,7 @@ export default function CommunityPostListSection({
                   </button>
                   <button
                     type="button"
-                    className="btn btn-ghost btn--compact"
+                    className="btn btn-ghost btn--compact post-comments__delete"
                     onClick={() => void handleCommentDelete(comment.id, postId)}
                     disabled={
                       deletingCommentId === comment.id ||
@@ -703,9 +722,19 @@ export default function CommunityPostListSection({
             ) : (
               <>
                 <TitleTag className="post-title">{post.title}</TitleTag>
-                <p className="post-meta">
-                  {post.authorDisplayName} · {formatCommunityDetailDateTime(post.createdAt)}
-                </p>
+                <div className="post-author-bar">
+                  <AuthorCommunityMeta
+                    displayName={post.authorDisplayName}
+                    authorTodayEmotion={post.authorTodayEmotion}
+                    avatarUrl={post.authorAvatarViewUrl}
+                    size="md"
+                    trailing={
+                      <span className="author-community-meta__time">
+                        {formatCommunityDetailDateTime(post.createdAt)}
+                      </span>
+                    }
+                  />
+                </div>
                 <p className="post-body">{post.body}</p>
                 {post.imageViewUrl && (
                   <img
@@ -715,42 +744,67 @@ export default function CommunityPostListSection({
                     loading="lazy"
                   />
                 )}
-                <div className="post-recommend" aria-label={`추천 ${post.recommendCount}개`}>
-                  <span className="post-recommend__count">추천 {post.recommendCount}</span>
-                  {authUser !== null && (
+                <div className="post-toolbar">
+                  <div className="post-recommend" aria-label={`추천 ${post.recommendCount}개`}>
+                    {authUser !== null ? (
+                      <button
+                        type="button"
+                        className={
+                          post.recommendedByMe
+                            ? 'btn btn-primary post-recommend__btn'
+                            : 'btn btn-secondary post-recommend__btn'
+                        }
+                        aria-pressed={post.recommendedByMe}
+                        disabled={
+                          recommendingPostId === post.id ||
+                          deletingId === post.id ||
+                          editingId !== null
+                        }
+                        onClick={() => void handleRecommendToggle(post)}
+                      >
+                        {recommendingPostId === post.id
+                          ? '처리 중…'
+                          : post.recommendedByMe
+                            ? `추천 취소 · ${post.recommendCount}`
+                            : `추천 · ${post.recommendCount}`}
+                      </button>
+                    ) : (
+                      <span className="post-recommend__btn post-recommend__btn--readonly">
+                        추천 · {post.recommendCount}
+                      </span>
+                    )}
+                  </div>
+                  <div className="post-toolbar__secondary btn-row btn-row--start">
                     <button
                       type="button"
-                      className={
-                        post.recommendedByMe
-                          ? 'btn btn-primary btn--compact post-recommend__toggle'
-                          : 'btn btn-secondary btn--compact post-recommend__toggle'
-                      }
-                      aria-pressed={post.recommendedByMe}
-                      disabled={
-                        recommendingPostId === post.id ||
-                        deletingId === post.id ||
-                        editingId !== null
-                      }
-                      onClick={() => void handleRecommendToggle(post)}
+                      className="btn btn-secondary btn--compact"
+                      onClick={() => void toggleComments(post.id)}
+                      disabled={deletingId === post.id || editingId !== null}
+                      aria-expanded={expandedCommentsPostId === post.id}
                     >
-                      {recommendingPostId === post.id
-                        ? '처리 중…'
-                        : post.recommendedByMe
-                          ? '추천 취소'
-                          : '추천'}
+                      {expandedCommentsPostId === post.id ? '댓글 접기' : '댓글'}
                     </button>
-                  )}
-                </div>
-                <div className="btn-row btn-row--start post-item__actions">
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => void toggleComments(post.id)}
-                    disabled={deletingId === post.id || editingId !== null}
-                    aria-expanded={expandedCommentsPostId === post.id}
-                  >
-                    {expandedCommentsPostId === post.id ? '댓글 접기' : '댓글'}
-                  </button>
+                    {isOwnPost(post) && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn--compact"
+                          onClick={() => startEdit(post)}
+                          disabled={deletingId !== null || editingId !== null}
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn--compact post-item__delete"
+                          onClick={() => void handleDelete(post.id)}
+                          disabled={deletingId === post.id || editingId !== null}
+                        >
+                          {deletingId === post.id ? '삭제 중…' : '삭제'}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 {expandedCommentsPostId === post.id && (
                   <section className="post-comments" aria-label={`${post.title} 댓글`}>
@@ -779,7 +833,7 @@ export default function CommunityPostListSection({
                         <textarea
                           id={`comment-body-${post.id}`}
                           className="field"
-                          rows={3}
+                          rows={2}
                           value={commentDraftByPostId[post.id] ?? ''}
                           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
                             setCommentDraftByPostId((prev) => ({
@@ -804,26 +858,6 @@ export default function CommunityPostListSection({
                       </div>
                     )}
                   </section>
-                )}
-                {isOwnPost(post) && (
-                  <div className="btn-row btn-row--start post-item__actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => startEdit(post)}
-                      disabled={deletingId !== null || editingId !== null}
-                    >
-                      수정
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => void handleDelete(post.id)}
-                      disabled={deletingId === post.id || editingId !== null}
-                    >
-                      {deletingId === post.id ? '삭제 중…' : '삭제'}
-                    </button>
-                  </div>
                 )}
               </>
             )}
