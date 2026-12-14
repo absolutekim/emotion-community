@@ -8,6 +8,7 @@ import { fetchCommunityPostsPage, type CommunityPostSummaryResponse } from './ap
 import CommunityListPagination from './CommunityListPagination.tsx'
 import { formatCommunityListDate } from './communityListDisplay.ts'
 import type { UserResponse } from './api/auth.ts'
+import AuthorCommunityMeta from './AuthorCommunityMeta.tsx'
 
 type CommunityPageProps = {
   authUser: UserResponse | null
@@ -139,7 +140,15 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
                   >
                     <span className="community-list-row__title">{post.title}</span>
                     <span className="community-list-row__sub">
-                      <span className="community-list-row__author">{post.authorDisplayName}</span>
+                      <span className="community-list-row__author">
+                        <AuthorCommunityMeta
+                          displayName={post.authorDisplayName}
+                          authorTodayEmotion={post.authorTodayEmotion}
+                          avatarUrl={post.authorAvatarViewUrl}
+                          size="sm"
+                          emotionStyle="compact"
+                        />
+                      </span>
                       <span className="community-list-row__date">
                         {formatCommunityListDate(post.createdAt)}
                       </span>

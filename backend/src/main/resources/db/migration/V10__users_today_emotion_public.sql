@@ -1,0 +1,2 @@
+ALTER TABLE users
+    ADD COLUMN today_emotion_public BOOLEAN NOT NULL DEFAULT FALSE;

@@ -16,8 +16,8 @@ vi.mock('./DiaryEmotionCalendar.tsx', () => ({ default: () => null }))
 vi.mock('./CommunityReplyNotificationsSection.tsx', () => ({ default: () => null }))
 vi.mock('./MyCommunityActivitySection.tsx', () => ({ default: () => null }))
 
-const userA: UserResponse = { id: 101, loginId: 'diary_a', nickname: 'A' }
-const userB: UserResponse = { id: 202, loginId: 'diary_b', nickname: 'B' }
+const userA: UserResponse = { id: 101, loginId: 'diary_a', nickname: 'A', todayEmotionPublic: false }
+const userB: UserResponse = { id: 202, loginId: 'diary_b', nickname: 'B', todayEmotionPublic: false }
 
 function renderDiary(authUser: UserResponse | null) {
   const registerClear = vi.fn()

@@ -20,4 +20,12 @@ public final class DiaryLocalDates {
 	public static LocalDate toLocalDate(Instant instant, ZoneId zone) {
 		return instant.atZone(zone).toLocalDate();
 	}
+
+	public static Instant startOfDayInclusive(LocalDate date, ZoneId zone) {
+		return date.atStartOfDay(zone).toInstant();
+	}
+
+	public static Instant startOfNextDayExclusive(LocalDate date, ZoneId zone) {
+		return date.plusDays(1).atStartOfDay(zone).toInstant();
+	}
 }

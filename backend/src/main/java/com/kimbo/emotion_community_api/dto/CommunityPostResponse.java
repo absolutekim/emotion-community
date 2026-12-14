@@ -2,6 +2,9 @@ package com.kimbo.emotion_community_api.dto;
 
 import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record CommunityPostResponse(
 		long id,
 		String title,
@@ -11,5 +14,6 @@ public record CommunityPostResponse(
 		Instant createdAt,
 		long recommendCount,
 		boolean recommendedByMe,
-		String imageViewUrl) {
+		String imageViewUrl,
+		String authorTodayEmotion) {
 }

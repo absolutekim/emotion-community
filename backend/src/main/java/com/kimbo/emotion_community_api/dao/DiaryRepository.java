@@ -38,4 +38,18 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 			Instant createdAtEndExclusive);
 
 	Optional<Diary> findByIdAndUser_Id(long id, long userId);
+
+	@Query("""
+			SELECT d
+			FROM Diary d
+			JOIN FETCH d.user u
+			WHERE u.id IN :userIds
+			AND d.createdAt >= :startInclusive
+			AND d.createdAt < :endExclusive
+			ORDER BY d.createdAt DESC, d.id DESC
+			""")
+	List<Diary> findDiariesForUsersInCreatedAtRange(
+			@Param("userIds") Iterable<Long> userIds,
+			@Param("startInclusive") Instant startInclusive,
+			@Param("endExclusive") Instant endExclusive);
 }

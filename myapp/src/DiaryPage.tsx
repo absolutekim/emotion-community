@@ -6,6 +6,7 @@ import MyCommunityActivitySection from './MyCommunityActivitySection.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
 import NicknameSettingsCard from './NicknameSettingsCard.tsx'
+import TodayEmotionPublicSettingsCard from './TodayEmotionPublicSettingsCard.tsx'
 import {
   shouldDropStaleAnalyzeResult,
   shouldResetComposerOnUserSwitch,
@@ -354,6 +355,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         <details className="account-settings">
           <summary className="account-settings__summary">계정 설정</summary>
           <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
+          <TodayEmotionPublicSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
         </details>
       )}
       {authUser && (

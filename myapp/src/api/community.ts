@@ -11,6 +11,8 @@ export type CommunityPostResponse = {
   recommendCount: number
   recommendedByMe: boolean
   imageViewUrl: string | null
+  authorTodayEmotion?: string | null
+  authorAvatarViewUrl?: string | null
 }
 
 export const COMMUNITY_POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024
@@ -209,6 +211,8 @@ export type CommunityPostSummaryResponse = {
   createdAt: string
   /** present when the list API includes it; never fetched per row on the client */
   commentCount?: number
+  authorTodayEmotion?: string | null
+  authorAvatarViewUrl?: string | null
 }
 
 export type CommunityPostListPage = {
@@ -372,6 +376,8 @@ export type CommunityPostCommentResponse = {
   authorDisplayName: string
   createdAt: string
   deleted: boolean
+  authorTodayEmotion?: string | null
+  authorAvatarViewUrl?: string | null
 }
 
 export async function fetchCommunityPostComments(
