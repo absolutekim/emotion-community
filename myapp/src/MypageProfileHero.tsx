@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import type { UserResponse } from './api/auth.ts'
+import { AuthorTodayEmotionLine } from './authorTodayEmotionDisplay.tsx'
+import ProfileEditPanel from './ProfileEditPanel.tsx'
+import { fetchSelfTodayEmotionForDisplay } from './selfTodayEmotion.ts'
+
+type MypageProfileHeroProps = {
+  authUser: UserResponse
+  onAuthUserChange: (user: UserResponse) => void
+  /** Bump when diary list / calendar changes so today's emotion refreshes. */
+  todayEmotionRefreshToken?: number
+}
+
+function displayName(authUser: UserResponse): string {
+  const nickname = authUser.nickname?.trim()
+  return nickname && nickname.length > 0 ? nickname : authUser.loginId
+}
+
+export default function MypageProfileHero({
+  authUser,
+  onAuthUserChange,
+  todayEmotionRefreshToken = 0,
+}: MypageProfileHeroProps) {
+  const [editOpen, setEditOpen] = useState(false)
+  const [selfTodayEmotion, setSelfTodayEmotion] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchSelfTodayEmotionForDisplay(authUser).then((value) => {
+      if (!cancelled) {
+        setSelfTodayEmotion(value)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [authUser.id, authUser.todayEmotionPublic, todayEmotionRefreshToken])
+
+  const backgroundUrl = authUser.backgroundViewUrl ?? null
+  const avatarUrl = authUser.avatarViewUrl ?? null
+
+  return (
+    <>
+      <section
+        className="mypage-profile-hero"
+        aria-label="내 프로필"
+      >
+        <div
+          className={
+            backgroundUrl
+              ? 'mypage-profile-hero__backdrop'
+              : 'mypage-profile-hero__backdrop mypage-profile-hero__backdrop--theme'
+          }
+          style={backgroundUrl ? { backgroundImage: `url(${backgroundUrl})` } : undefined}
+        />
+        <div className="mypage-profile-hero__scrim" aria-hidden />
+        <div className="mypage-profile-hero__content">
+          <div className="mypage-profile-hero__avatar-wrap">
+            {avatarUrl ? (
+              <img
+                className="mypage-profile-hero__avatar"
+                src={avatarUrl}
+                alt=""
+              />
+            ) : (
+              <span
+                className="mypage-profile-hero__avatar mypage-profile-hero__avatar--placeholder"
+                aria-hidden
+              >
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <circle cx="12" cy="8" r="4" fill="currentColor" opacity="0.35" />
+                  <path d="M4 20c1.5-4 6-5 8-5s6.5 1 8 5" fill="currentColor" opacity="0.35" />
+                </svg>
+              </span>
+            )}
+          </div>
+          <h1 className="mypage-profile-hero__name">{displayName(authUser)}</h1>
+          <div className="mypage-profile-hero__emotion">
+            <AuthorTodayEmotionLine authorTodayEmotion={selfTodayEmotion} />
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn--compact mypage-profile-hero__edit"
+            onClick={() => setEditOpen(true)}
+          >
+            프로필 편집
+          </button>
+        </div>
+      </section>
+      <ProfileEditPanel
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        authUser={authUser}
+        onAuthUserChange={onAuthUserChange}
+      />
+    </>
+  )
+}

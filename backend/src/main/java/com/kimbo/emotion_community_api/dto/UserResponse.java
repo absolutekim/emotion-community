@@ -8,5 +8,6 @@ public record UserResponse(
 		String loginId,
 		String nickname,
 		boolean todayEmotionPublic,
-		String avatarViewUrl) {
+		String avatarViewUrl,
+		String backgroundViewUrl) {
 }

@@ -10,7 +10,7 @@ vi.mock('./api/diaries.ts', () => ({
   createDiary: vi.fn(),
 }))
 
-vi.mock('./NicknameSettingsCard.tsx', () => ({ default: () => null }))
+vi.mock('./MypageProfileHero.tsx', () => ({ default: () => null }))
 vi.mock('./DiaryListSection.tsx', () => ({ default: () => null }))
 vi.mock('./DiaryEmotionCalendar.tsx', () => ({ default: () => null }))
 vi.mock('./CommunityReplyNotificationsSection.tsx', () => ({ default: () => null }))

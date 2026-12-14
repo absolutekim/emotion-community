@@ -65,6 +65,7 @@ export default function App() {
     <BrowserRouter>
       <div className="app-shell" data-theme={theme}>
         <header className="app-header">
+          <div className="app-header__inner">
           <div className="app-header__row">
             <div className="app-header__top">
               <Link to="/" className="app-header__brand">
@@ -108,6 +109,7 @@ export default function App() {
                 커뮤니티
               </NavLink>
             </nav>
+          </div>
           </div>
           {authSessionKind === 'server_error' && (
             <div className="app-header__connectivity-banner" role="status">

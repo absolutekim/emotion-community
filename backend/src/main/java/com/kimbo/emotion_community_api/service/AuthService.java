@@ -34,18 +34,21 @@ public class AuthService {
 	private final AuthenticationManager authenticationManager;
 	private final SecurityContextRepository securityContextRepository;
 	private final UserProfileAvatarDisplayService userProfileAvatarDisplayService;
+	private final UserProfileBackgroundDisplayService userProfileBackgroundDisplayService;
 
 	public AuthService(
 			UserRepository userRepository,
 			PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager,
 			SecurityContextRepository securityContextRepository,
-			UserProfileAvatarDisplayService userProfileAvatarDisplayService) {
+			UserProfileAvatarDisplayService userProfileAvatarDisplayService,
+			UserProfileBackgroundDisplayService userProfileBackgroundDisplayService) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
 		this.userProfileAvatarDisplayService = userProfileAvatarDisplayService;
+		this.userProfileBackgroundDisplayService = userProfileBackgroundDisplayService;
 	}
 
 	@Transactional
@@ -132,6 +135,7 @@ public class AuthService {
 				resolved.getLoginId(),
 				resolved.getNickname(),
 				resolved.isTodayEmotionPublic(),
-				userProfileAvatarDisplayService.avatarViewUrlForUser(resolved));
+				userProfileAvatarDisplayService.avatarViewUrlForUser(resolved),
+				userProfileBackgroundDisplayService.backgroundViewUrlForUser(resolved));
 	}
 }

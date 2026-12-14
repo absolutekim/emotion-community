@@ -5,8 +5,7 @@ import CommunityReplyNotificationsSection from './CommunityReplyNotificationsSec
 import MyCommunityActivitySection from './MyCommunityActivitySection.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
-import NicknameSettingsCard from './NicknameSettingsCard.tsx'
-import TodayEmotionPublicSettingsCard from './TodayEmotionPublicSettingsCard.tsx'
+import MypageProfileHero from './MypageProfileHero.tsx'
 import {
   shouldDropStaleAnalyzeResult,
   shouldResetComposerOnUserSwitch,
@@ -278,7 +277,14 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
 
   return (
     <main className="app-main-inner page-mypage">
-      <h1 className="page-title">일기 쓰기</h1>
+      {authUser && (
+        <MypageProfileHero
+          authUser={authUser}
+          onAuthUserChange={onAuthUserChange}
+          todayEmotionRefreshToken={calendarRefresh}
+        />
+      )}
+      <h1 className="page-title page-title--after-hero">일기 쓰기</h1>
       <div className="card card--composer">
         <form onSubmit={handleSubmit}>
           <label className="field-label" htmlFor="diary-content">
@@ -351,13 +357,6 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         />
       )}
       {authUser && !listLoading && diaries.length > 0 && <DiaryEmotionStats diaries={diaries} />}
-      {authUser && (
-        <details className="account-settings">
-          <summary className="account-settings__summary">계정 설정</summary>
-          <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
-          <TodayEmotionPublicSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
-        </details>
-      )}
       {authUser && (
         <DiaryListSection
           key={authUser.id}

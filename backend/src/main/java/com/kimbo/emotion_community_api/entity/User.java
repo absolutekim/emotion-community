@@ -26,12 +26,14 @@ public class User {
 	@Column(name = "nickname", length = 20)
 	private String nickname;
 
-	
 	@Column(name = "today_emotion_public", nullable = false)
 	private boolean todayEmotionPublic = false;
 
 	@Column(name = "profile_avatar_object_key", length = 512)
 	private String profileAvatarObjectKey;
+
+	@Column(name = "profile_background_object_key", length = 512)
+	private String profileBackgroundObjectKey;
 
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt = Instant.now();
@@ -64,7 +66,10 @@ public class User {
 		return nickname;
 	}
 
-	
+	public void setNickname(String nickname) {
+		this.nickname = nickname;
+	}
+
 	public boolean isTodayEmotionPublic() {
 		return todayEmotionPublic;
 	}
@@ -81,8 +86,12 @@ public class User {
 		this.profileAvatarObjectKey = profileAvatarObjectKey;
 	}
 
-	public void setNickname(String nickname) {
-		this.nickname = nickname;
+	public String getProfileBackgroundObjectKey() {
+		return profileBackgroundObjectKey;
+	}
+
+	public void setProfileBackgroundObjectKey(String profileBackgroundObjectKey) {
+		this.profileBackgroundObjectKey = profileBackgroundObjectKey;
 	}
 
 	/** Detached user for authenticated session principal (not managed by JPA). */

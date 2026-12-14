@@ -57,8 +57,14 @@ body {
   transition: background-color 0.25s ease;
 }
 
+html[data-ec-theme='night'],
 html[data-ec-theme='night'] body {
   background: #070b12;
+}
+
+html[data-ec-theme='day'],
+html[data-ec-theme='day'] body {
+  background: #faf6ef;
 }
 
 #root {
