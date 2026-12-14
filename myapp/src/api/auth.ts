@@ -3,9 +3,7 @@ export type UserResponse = {
   loginId: string
   nickname: string | null
   todayEmotionPublic: boolean
-  avatarViewUrl?: string | null
-  backgroundViewUrl?: string | null
-}
+  avatarViewUrl?: string | null}
 
 export type CsrfResponse = {
   token: string

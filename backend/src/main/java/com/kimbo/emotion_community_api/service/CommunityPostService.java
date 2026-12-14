@@ -39,6 +39,7 @@ public class CommunityPostService {
 	private final UserRepository userRepository;
 	private final CommunityPostImageService communityPostImageService;
 	private final TodayEmotionPublicDisplayService todayEmotionPublicDisplayService;
+	private final UserProfileAvatarDisplayService userProfileAvatarDisplayService;
 	private final EntityManager entityManager;
 
 	public CommunityPostService(
@@ -47,12 +48,14 @@ public class CommunityPostService {
 			UserRepository userRepository,
 			CommunityPostImageService communityPostImageService,
 			TodayEmotionPublicDisplayService todayEmotionPublicDisplayService,
+			UserProfileAvatarDisplayService userProfileAvatarDisplayService,
 			EntityManager entityManager) {
 		this.communityPostRepository = communityPostRepository;
 		this.communityPostRecommendRepository = communityPostRecommendRepository;
 		this.userRepository = userRepository;
 		this.communityPostImageService = communityPostImageService;
 		this.todayEmotionPublicDisplayService = todayEmotionPublicDisplayService;
+		this.userProfileAvatarDisplayService = userProfileAvatarDisplayService;
 		this.entityManager = entityManager;
 	}
 
@@ -147,13 +150,15 @@ public class CommunityPostService {
 				.map(post -> post.getAuthor().getId())
 				.collect(Collectors.toCollection(HashSet::new));
 		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
+		Map<Long, String> avatarUrls = userProfileAvatarDisplayService.resolveAvatarViewUrls(authorIds);
 		List<CommunityPostSummaryResponse> items = page.stream()
 				.map(post -> new CommunityPostSummaryResponse(
 						post.getId(),
 						post.getTitle(),
 						NicknamePolicy.publicDisplayName(post.getAuthor()),
 						post.getCreatedAt(),
-						todayEmotionPublicDisplayService.authorTodayEmotionForApi(post.getAuthor(), todayEmotions)))
+						todayEmotionPublicDisplayService.authorTodayEmotionForApi(post.getAuthor(), todayEmotions),
+						userProfileAvatarDisplayService.authorAvatarViewUrlForApi(post.getAuthor().getId(), avatarUrls)))
 				.toList();
 		boolean hasMore = pageNumber < totalPages;
 		return new CommunityPostListPageResponse(
@@ -229,6 +234,7 @@ public class CommunityPostService {
 		String imageViewUrl = communityPostImageService.presignViewUrl(post.getImageObjectKey());
 		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService
 				.resolveAuthorTodayEmotions(Set.of(author.getId()));
+		Map<Long, String> avatarUrls = userProfileAvatarDisplayService.resolveAvatarViewUrls(Set.of(author.getId()));
 		return new CommunityPostResponse(
 				post.getId(),
 				post.getTitle(),
@@ -239,6 +245,7 @@ public class CommunityPostService {
 				recommendCount,
 				recommendedByMe,
 				imageViewUrl,
-				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions));
+				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions),
+				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls));
 	}
 }
