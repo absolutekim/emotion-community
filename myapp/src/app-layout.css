@@ -665,6 +665,42 @@ input.field {
   border: 1px solid color-mix(in srgb, var(--ec-error) 25%, var(--ec-border));
 }
 
+.app-toast {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 200;
+  width: min(22rem, calc(100vw - 1.5rem));
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: app-toast-in 0.22s ease-out;
+}
+
+.app-toast__message {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--ec-radius-sm);
+  background: var(--ec-surface-raised);
+  color: var(--ec-text);
+  border: 1px solid var(--ec-border);
+  box-shadow: var(--ec-shadow-lift);
+  font-size: var(--ec-font-muted);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
+@keyframes app-toast-in {
+  from {
+    opacity: 0;
+    margin-top: -0.35rem;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+
 .status-muted,
 .empty-state {
   color: var(--ec-text-muted);

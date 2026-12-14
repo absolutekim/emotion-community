@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import AppToast, { LOGOUT_TOAST_MESSAGE } from './AppToast.tsx'
+import { applyLogoutSuccessActions } from './appLogoutSuccess.ts'
 import AuthSection, { type AuthSessionKind } from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
 import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
@@ -22,20 +24,35 @@ import BrandMark from './BrandMark.tsx'
 const EmotionMotionPreviewPage = lazy(() => import('./EmotionMotionPreviewPage.tsx'))
 
 export default function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
+    </BrowserRouter>
+  )
+}
+
+function AppShell() {
+  const navigate = useNavigate()
   const [authUser, setAuthUser] = useState<UserResponse | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const clearDiaryRef = useRef<(() => void) | null>(null)
   const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme())
   const [authSessionKind, setAuthSessionKind] = useState<AuthSessionKind>('loading')
   const authRetryRef = useRef<() => void>(() => {})
+  const [logoutToastOpen, setLogoutToastOpen] = useState(false)
 
   const handleAuthChange = useCallback((user: UserResponse | null) => {
     setAuthUser(user)
   }, [])
 
   const handleLogoutSuccess = useCallback(() => {
-    clearDiaryRef.current?.()
-  }, [])
+    applyLogoutSuccessActions({
+      clearDiary: () => clearDiaryRef.current?.(),
+      setAuthUser: () => setAuthUser(null),
+      navigateHome: () => navigate('/', { replace: true }),
+      showLogoutToast: () => setLogoutToastOpen(true),
+    })
+  }, [navigate])
 
   const handleThemeToggle = useCallback(() => {
     setTheme((current) => {
@@ -62,8 +79,10 @@ export default function App() {
   }, [])
 
   return (
-    <BrowserRouter>
       <div className="app-shell" data-theme={theme}>
+        {logoutToastOpen ? (
+          <AppToast message={LOGOUT_TOAST_MESSAGE} onClose={() => setLogoutToastOpen(false)} />
+        ) : null}
         <header className="app-header">
           <div className="app-header__inner">
           <div className="app-header__row">
@@ -161,6 +180,5 @@ export default function App() {
           </Routes>
         </div>
       </div>
-    </BrowserRouter>
   )
 }
