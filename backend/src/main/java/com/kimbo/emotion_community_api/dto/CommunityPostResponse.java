@@ -15,5 +15,6 @@ public record CommunityPostResponse(
 		long recommendCount,
 		boolean recommendedByMe,
 		String imageViewUrl,
-		String authorTodayEmotion) {
+		String authorTodayEmotion,
+		String authorAvatarViewUrl) {
 }

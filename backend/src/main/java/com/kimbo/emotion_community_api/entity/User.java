@@ -30,6 +30,9 @@ public class User {
 	@Column(name = "today_emotion_public", nullable = false)
 	private boolean todayEmotionPublic = false;
 
+	@Column(name = "profile_avatar_object_key", length = 512)
+	private String profileAvatarObjectKey;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt = Instant.now();
 
@@ -68,6 +71,14 @@ public class User {
 
 	public void setTodayEmotionPublic(boolean todayEmotionPublic) {
 		this.todayEmotionPublic = todayEmotionPublic;
+	}
+
+	public String getProfileAvatarObjectKey() {
+		return profileAvatarObjectKey;
+	}
+
+	public void setProfileAvatarObjectKey(String profileAvatarObjectKey) {
+		this.profileAvatarObjectKey = profileAvatarObjectKey;
 	}
 
 	public void setNickname(String nickname) {

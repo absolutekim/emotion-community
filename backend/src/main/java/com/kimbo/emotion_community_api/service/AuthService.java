@@ -33,16 +33,19 @@ public class AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final AuthenticationManager authenticationManager;
 	private final SecurityContextRepository securityContextRepository;
+	private final UserProfileAvatarDisplayService userProfileAvatarDisplayService;
 
 	public AuthService(
 			UserRepository userRepository,
 			PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager,
-			SecurityContextRepository securityContextRepository) {
+			SecurityContextRepository securityContextRepository,
+			UserProfileAvatarDisplayService userProfileAvatarDisplayService) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
+		this.userProfileAvatarDisplayService = userProfileAvatarDisplayService;
 	}
 
 	@Transactional
@@ -109,7 +112,6 @@ public class AuthService {
 		return toUserResponse(user);
 	}
 
-
 	@Transactional
 	public UserResponse updateTodayEmotionPublic(UpdateTodayEmotionPublicRequest request) {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -126,6 +128,10 @@ public class AuthService {
 	private UserResponse toUserResponse(User user) {
 		User resolved = userRepository.findById(user.getId()).orElse(user);
 		return new UserResponse(
-				resolved.getId(), resolved.getLoginId(), resolved.getNickname(), resolved.isTodayEmotionPublic());
+				resolved.getId(),
+				resolved.getLoginId(),
+				resolved.getNickname(),
+				resolved.isTodayEmotionPublic(),
+				userProfileAvatarDisplayService.avatarViewUrlForUser(resolved));
 	}
 }

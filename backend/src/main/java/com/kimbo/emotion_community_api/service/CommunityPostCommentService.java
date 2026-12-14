@@ -32,19 +32,22 @@ public class CommunityPostCommentService {
 	private final CommunityPostRepository postRepository;
 	private final UserRepository userRepository;
 	private final CommunityReplyNotificationService replyNotificationService;
-	private final TodayEmotionPublicDisplayService todayEmotionPublicDisplayService;
+	private final TodayEmotionPublicDisplayService todayEmotionPublicDisplayService;
+	private final UserProfileAvatarDisplayService userProfileAvatarDisplayService;
 
 	public CommunityPostCommentService(
 			CommunityPostCommentRepository commentRepository,
 			CommunityPostRepository postRepository,
 			UserRepository userRepository,
 			CommunityReplyNotificationService replyNotificationService,
-			TodayEmotionPublicDisplayService todayEmotionPublicDisplayService) {
+			TodayEmotionPublicDisplayService todayEmotionPublicDisplayService,
+			UserProfileAvatarDisplayService userProfileAvatarDisplayService) {
 		this.commentRepository = commentRepository;
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.replyNotificationService = replyNotificationService;
-		this.todayEmotionPublicDisplayService = todayEmotionPublicDisplayService;
+		this.todayEmotionPublicDisplayService = todayEmotionPublicDisplayService;
+		this.userProfileAvatarDisplayService = userProfileAvatarDisplayService;
 	}
 
 	@Transactional(readOnly = true)
@@ -57,9 +60,10 @@ public class CommunityPostCommentService {
 				.filter(comment -> !comment.isDeleted())
 				.map(comment -> comment.getAuthor().getId())
 				.collect(Collectors.toCollection(HashSet::new));
-		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
+		Map<Long, String> avatarUrls = userProfileAvatarDisplayService.resolveAvatarViewUrls(authorIds);
 		return comments.stream()
-				.map(comment -> toResponse(comment, todayEmotions))
+				.map(comment -> toResponse(comment, todayEmotions, avatarUrls))
 				.toList();
 	}
 
@@ -82,8 +86,9 @@ public class CommunityPostCommentService {
 		if (parent != null) {
 			replyNotificationService.createForReplyIfNeeded(parent, saved);
 		}
-		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(author.getId()));
-		return toResponse(saved, todayEmotions);
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(author.getId()));
+		Map<Long, String> avatarUrls = userProfileAvatarDisplayService.resolveAvatarViewUrls(Set.of(author.getId()));
+		return toResponse(saved, todayEmotions, avatarUrls);
 	}
 
 	private CommunityPostComment resolveParentForNewComment(Long parentId, CommunityPost post) {
@@ -115,8 +120,9 @@ public class CommunityPostCommentService {
 		}
 		comment.updateBody(body);
 		long authorId = comment.getAuthor().getId();
-		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(authorId));
-		return toResponse(comment, todayEmotions);
+		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(authorId));
+		Map<Long, String> avatarUrls = userProfileAvatarDisplayService.resolveAvatarViewUrls(Set.of(authorId));
+		return toResponse(comment, todayEmotions, avatarUrls);
 	}
 
 	@Transactional
@@ -130,7 +136,10 @@ public class CommunityPostCommentService {
 		commentRepository.delete(comment);
 	}
 
-	private CommunityPostCommentResponse toResponse(CommunityPostComment comment, Map<Long, String> todayEmotions) {
+	private CommunityPostCommentResponse toResponse(
+			CommunityPostComment comment,
+			Map<Long, String> todayEmotions,
+			Map<Long, String> avatarUrls) {
 		Long parentId = comment.getParent() == null ? null : comment.getParent().getId();
 		if (comment.isDeleted()) {
 			return new CommunityPostCommentResponse(
@@ -141,8 +150,9 @@ public class CommunityPostCommentService {
 					0L,
 					"",
 					comment.getCreatedAt(),
-				true,
-				null);
+					true,
+					null,
+					null);
 		}
 		User author = comment.getAuthor();
 		return new CommunityPostCommentResponse(
@@ -154,6 +164,7 @@ public class CommunityPostCommentService {
 				NicknamePolicy.publicDisplayName(author),
 				comment.getCreatedAt(),
 				false,
-				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions));
+				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions),
+				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls));
 	}
 }

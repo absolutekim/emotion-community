@@ -10,5 +10,6 @@ public record CommunityPostSummaryResponse(
 		String title,
 		String authorDisplayName,
 		Instant createdAt,
-		String authorTodayEmotion) {
+		String authorTodayEmotion,
+		String authorAvatarViewUrl) {
 }

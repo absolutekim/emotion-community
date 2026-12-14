@@ -7,5 +7,6 @@ public record UserResponse(
 		Long id,
 		String loginId,
 		String nickname,
-		boolean todayEmotionPublic) {
+		boolean todayEmotionPublic,
+		String avatarViewUrl) {
 }
