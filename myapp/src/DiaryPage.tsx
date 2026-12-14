@@ -5,6 +5,11 @@ import CommunityReplyNotificationsSection from './CommunityReplyNotificationsSec
 import MyCommunityActivitySection from './MyCommunityActivitySection.tsx'
 import DiaryListSection from './DiaryListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
+import {
+  stashDiaryComposeDraft,
+  takeDiaryComposeDraftForUser,
+} from './authComposerDraftStore.ts'
 import MypageProfileHero from './MypageProfileHero.tsx'
 import {
   shouldDropStaleAnalyzeResult,
@@ -18,7 +23,9 @@ import DiaryEmotionStats from './DiaryEmotionStats.tsx'
 type DiaryPageProps = {
   authUser: UserResponse | null
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
   registerClear: (fn: () => void) => void
+  registerStashDraft: (fn: () => void) => void
 }
 
 type AnalyzeEmotionRequest = {
@@ -39,7 +46,13 @@ function parseEmotionFromResponse(data: unknown): string | null {
   return emotion
 }
 
-export default function DiaryPage({ authUser, onAuthUserChange, registerClear }: DiaryPageProps) {
+export default function DiaryPage({
+  authUser,
+  onAuthUserChange,
+  onProtectedAuthLost,
+  registerClear,
+  registerStashDraft,
+}: DiaryPageProps) {
   const [diaries, setDiaries] = useState<DiaryResponse[]>([])
   const [listLoading, setListLoading] = useState(false)
   const [listHasMore, setListHasMore] = useState(false)
@@ -57,6 +70,21 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
   const [emotionPlayToken, setEmotionPlayToken] = useState(0)
   const listOwnerRef = useRef<number | null>(null)
   const authUserIdRef = useRef<number | null>(null)
+
+  const stashDraftFromComposer = useCallback(() => {
+    const userId = authUserIdRef.current
+    if (userId === null) {
+      return
+    }
+    stashDiaryComposeDraft(userId, content)
+    setContent('')
+    setResultVisible(false)
+    setEmotion(null)
+    setError(null)
+    setLoading(false)
+    setSaving(false)
+    contentRevisionRef.current += 1
+  }, [content])
 
   const clearDiary = useCallback(() => {
     setContent('')
@@ -88,8 +116,12 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     if (result.ok) {
       setDiaries(result.data.items)
       setListHasMore(result.data.hasMore)
+      return
     }
-  }, [])
+    if (await handleProtectedApiFailure(result.status, null)) {
+      onProtectedAuthLost()
+    }
+  }, [onProtectedAuthLost])
 
   const loadMoreDiaries = useCallback(async () => {
     if (!listHasMore || listLoadMoreLoading || diaries.length === 0) {
@@ -124,6 +156,10 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
   }, [clearDiary, registerClear])
 
   useEffect(() => {
+    registerStashDraft(stashDraftFromComposer)
+  }, [registerStashDraft, stashDraftFromComposer])
+
+  useEffect(() => {
     const previousUserId = authUserIdRef.current
     const nextUserId = authUser?.id ?? null
     if (shouldResetComposerOnUserSwitch(previousUserId, nextUserId)) {
@@ -139,6 +175,14 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
     listOwnerRef.current = nextUserId
     setDiaries([])
     if (authUser) {
+      const restored = takeDiaryComposeDraftForUser(authUser.id)
+      if (restored) {
+        setContent(restored)
+        setResultVisible(false)
+        setEmotion(null)
+        setError(null)
+        contentRevisionRef.current += 1
+      }
       void loadDiariesForUser(authUser.id)
     }
   }, [authUser, loadDiariesForUser])
@@ -254,6 +298,10 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
       }
 
       if (!result.ok) {
+        if (await handleProtectedApiFailure(result.status, result.message ?? null)) {
+          onProtectedAuthLost()
+          return
+        }
         setError(result.message ?? '일기 저장에 실패했습니다.')
         return
       }
@@ -281,6 +329,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
         <MypageProfileHero
           authUser={authUser}
           onAuthUserChange={onAuthUserChange}
+          onProtectedAuthLost={onProtectedAuthLost}
           todayEmotionRefreshToken={calendarRefresh}
         />
       )}
@@ -336,7 +385,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           key={`notifications-${authUser.id}`}
           userId={authUser.id}
           listOwnerRef={listOwnerRef}
-          onAuthCleared={clearDiary}
+          onProtectedAuthLost={onProtectedAuthLost}
         />
       )}
       {authUser && (
@@ -344,7 +393,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           key={`community-${authUser.id}`}
           userId={authUser.id}
           listOwnerRef={listOwnerRef}
-          onAuthCleared={clearDiary}
+          onProtectedAuthLost={onProtectedAuthLost}
         />
       )}
       {authUser && (
@@ -352,7 +401,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
           key={`cal-${authUser.id}`}
           userId={authUser.id}
           listOwnerRef={listOwnerRef}
-          onAuthCleared={clearDiary}
+          onProtectedAuthLost={onProtectedAuthLost}
           refreshToken={calendarRefresh}
         />
       )}
@@ -374,7 +423,7 @@ export default function DiaryPage({ authUser, onAuthUserChange, registerClear }:
             setDiaries((prev) => prev.filter((item) => item.id !== id))
             setCalendarRefresh((n) => n + 1)
           }}
-          onAuthCleared={clearDiary}
+          onProtectedAuthLost={onProtectedAuthLost}
         />
       )}
     </main>

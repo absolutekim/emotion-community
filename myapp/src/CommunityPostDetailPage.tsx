@@ -14,9 +14,13 @@ import type { UserResponse } from './api/auth.ts'
 
 type CommunityPostDetailPageProps = {
   authUser: UserResponse | null
+  onProtectedAuthLost: () => void
 }
 
-export default function CommunityPostDetailPage({ authUser }: CommunityPostDetailPageProps) {
+export default function CommunityPostDetailPage({
+  authUser,
+  onProtectedAuthLost,
+}: CommunityPostDetailPageProps) {
   const { postId: postIdParam } = useParams()
   const postId = Number(postIdParam)
   const [searchParams] = useSearchParams()
@@ -101,8 +105,9 @@ export default function CommunityPostDetailPage({ authUser }: CommunityPostDetai
             onPostRemoved={() => {
               navigate(listHref, { replace: true })
             }}
-            onAuthCleared={() => {
+            onProtectedAuthLost={() => {
               listOwnerRef.current = null
+              onProtectedAuthLost()
             }}
           />
         )}

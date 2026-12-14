@@ -5,12 +5,13 @@ import {
   markCommunityReplyNotificationRead,
   type CommunityReplyNotificationItem,
 } from './api/community.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { communityFocusPath } from './communityFocus.ts'
 
 type CommunityReplyNotificationsSectionProps = {
   userId: number
   listOwnerRef: MutableRefObject<number | null>
-  onAuthCleared: () => void
+  onProtectedAuthLost: () => void
 }
 
 function formatCreatedAt(iso: string): string {
@@ -24,7 +25,7 @@ function formatCreatedAt(iso: string): string {
 export default function CommunityReplyNotificationsSection({
   userId,
   listOwnerRef,
-  onAuthCleared,
+  onProtectedAuthLost,
 }: CommunityReplyNotificationsSectionProps) {
   const navigate = useNavigate()
   const [items, setItems] = useState<CommunityReplyNotificationItem[]>([])
@@ -43,9 +44,11 @@ export default function CommunityReplyNotificationsSection({
     if (listOwnerRef.current !== ownerId) {
       return
     }
-    if (!result.ok && result.status === 401) {
-      onAuthCleared()
-      return
+    if (!result.ok) {
+      if (await handleProtectedApiFailure(result.status, null)) {
+        onProtectedAuthLost()
+        return
+      }
     }
     if (!result.ok) {
       setItems([])
@@ -53,7 +56,7 @@ export default function CommunityReplyNotificationsSection({
       return
     }
     setItems(result.data)
-  }, [listOwnerRef, onAuthCleared])
+  }, [listOwnerRef, onProtectedAuthLost])
 
   useEffect(() => {
     void load(userId)
@@ -69,9 +72,11 @@ export default function CommunityReplyNotificationsSection({
     if (listOwnerRef.current !== userId) {
       return
     }
-    if (!result.ok && result.status === 401) {
-      onAuthCleared()
-      return
+    if (!result.ok) {
+      if (await handleProtectedApiFailure(result.status, null)) {
+        onProtectedAuthLost()
+        return
+      }
     }
     if (!result.ok) {
       setError('알림을 처리하지 못했습니다.')

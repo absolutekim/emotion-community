@@ -12,9 +12,14 @@ import CommunityPostComposeForm from './CommunityPostComposeForm.tsx'
 type Props = {
   authUser: UserResponse | null
   authReady: boolean
+  onProtectedAuthLost: () => void
 }
 
-export default function CommunityPostComposePage({ authUser, authReady }: Props) {
+export default function CommunityPostComposePage({
+  authUser,
+  authReady,
+  onProtectedAuthLost,
+}: Props) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const returnPage = parseReturnPageParam(searchParams)
@@ -46,8 +51,10 @@ export default function CommunityPostComposePage({ authUser, authReady }: Props)
 
       {authUser ? (
         <CommunityPostComposeForm
+          authUserId={authUser.id}
           onCancel={handleCancel}
           onSuccess={(post) => handleSuccess(post.id)}
+          onProtectedAuthLost={onProtectedAuthLost}
         />
       ) : !authReady ? (
         <p className="status-muted community-board__status" aria-busy="true">

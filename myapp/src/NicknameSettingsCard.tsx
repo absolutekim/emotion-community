@@ -1,15 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { updateNickname, type UserResponse } from './api/auth.ts'
 import { NICKNAME_MAX, normalizeNickname, validateNickname } from './nicknameValidation.ts'
+import { handleProfileApiFailure } from './profileApiFailure.ts'
 
 type NicknameSettingsCardProps = {
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
 }
 
 export default function NicknameSettingsCard({
   authUser,
   onAuthUserChange,
+  onProtectedAuthLost,
 }: NicknameSettingsCardProps) {
   const [nickname, setNickname] = useState(authUser.nickname ?? '')
   const [fieldError, setFieldError] = useState<string | null>(null)
@@ -42,6 +45,9 @@ export default function NicknameSettingsCard({
 
     if (result.ok) {
       onAuthUserChange(result.data)
+      return
+    }
+    if (await handleProfileApiFailure(result, onProtectedAuthLost)) {
       return
     }
     setFormError(result.message ?? '닉네임 저장에 실패했습니다.')

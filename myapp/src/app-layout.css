@@ -182,6 +182,7 @@
   min-width: 0;
   flex: 0 1 auto;
   max-width: min(62%, 16rem);
+  flex-wrap: wrap;
 }
 
 .theme-toggle {
@@ -199,6 +200,8 @@
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
+  position: relative;
+  z-index: 0;
 }
 
 .theme-toggle:hover {
@@ -409,7 +412,9 @@ a.app-header__brand:hover {
   min-width: 0;
   flex: 1 1 auto;
   justify-content: flex-end;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 1;
 }
 
 @container ec-header (min-width: 40rem) {

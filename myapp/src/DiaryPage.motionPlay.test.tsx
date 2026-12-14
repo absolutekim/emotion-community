@@ -67,7 +67,13 @@ describe('DiaryPage motion playToken (login save-only)', () => {
   it('plays motion once from save response; keeps card after clearing input', async () => {
     const user = userEvent.setup()
     render(
-      <DiaryPage authUser={authUser} onAuthUserChange={vi.fn()} registerClear={() => {}} />,
+      <DiaryPage
+        authUser={authUser}
+        onAuthUserChange={vi.fn()}
+        onProtectedAuthLost={vi.fn()}
+        registerClear={() => {}}
+        registerStashDraft={() => {}}
+      />,
     )
 
     expect(screen.queryByRole('button', { name: '대표 감정 확인' })).not.toBeInTheDocument()
@@ -94,7 +100,13 @@ describe('DiaryPage motion playToken (login save-only)', () => {
     })
     const user = userEvent.setup()
     render(
-      <DiaryPage authUser={authUser} onAuthUserChange={vi.fn()} registerClear={() => {}} />,
+      <DiaryPage
+        authUser={authUser}
+        onAuthUserChange={vi.fn()}
+        onProtectedAuthLost={vi.fn()}
+        registerClear={() => {}}
+        registerStashDraft={() => {}}
+      />,
     )
 
     const text = '오늘 정말 행복해요'

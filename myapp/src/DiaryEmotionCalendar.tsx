@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import { fetchDiaryCalendarMonth, type DiaryResponse } from './api/diaries.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { diaryDisplayTimeZone, diaryLocalDateKey } from './diaryDate.ts'
 import EmotionStaticDisplay from './EmotionStaticDisplay.tsx'
 import { formatEmotionLabel } from './emotionCatalog.ts'
@@ -7,7 +8,7 @@ import { formatEmotionLabel } from './emotionCatalog.ts'
 type DiaryEmotionCalendarProps = {
   userId: number
   listOwnerRef: MutableRefObject<number | null>
-  onAuthCleared: () => void
+  onProtectedAuthLost: () => void
   refreshToken: number
 }
 
@@ -41,7 +42,7 @@ function todayYearMonth(): { year: number; month: number } {
 export default function DiaryEmotionCalendar({
   userId,
   listOwnerRef,
-  onAuthCleared,
+  onProtectedAuthLost,
   refreshToken,
 }: DiaryEmotionCalendarProps) {
   const initial = todayYearMonth()
@@ -66,8 +67,10 @@ export default function DiaryEmotionCalendar({
     if (listOwnerRef.current !== ownerId) {
       return
     }
-    if (!result.ok && result.status === 401) {
-      onAuthCleared()
+    if (!result.ok) {
+      if (await handleProtectedApiFailure(result.status, null)) {
+        onProtectedAuthLost()
+      }
       return
     }
     if (!result.ok) {
@@ -76,7 +79,7 @@ export default function DiaryEmotionCalendar({
       return
     }
     setDiaries(result.data)
-  }, [listOwnerRef, onAuthCleared])
+  }, [listOwnerRef, onProtectedAuthLost])
 
   useEffect(() => {
     void loadMonth(year, month, userId)

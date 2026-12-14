@@ -1,5 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
 import AppToast, { LOGOUT_TOAST_MESSAGE } from './AppToast.tsx'
 import { applyLogoutSuccessActions } from './appLogoutSuccess.ts'
 import AuthSection, { type AuthSessionKind } from './AuthSection.tsx'
@@ -10,6 +18,13 @@ import DiaryPage from './DiaryPage.tsx'
 import HomePage from './HomePage.tsx'
 import ThemeToggle from './ThemeToggle.tsx'
 import type { UserResponse } from './api/auth.ts'
+import { clearAuthReturnToUnlessMatchesPath } from './authReturnNavigation.ts'
+import {
+  initAuthSessionBroadcast,
+  SESSION_EXPIRED_TOAST_MESSAGE,
+  subscribeAuthSessionController,
+} from './authSessionController.ts'
+import { handleProtectedApiUnauthorized } from './authProtectedApi.ts'
 import {
   oppositeTheme,
   persistTheme,
@@ -33,14 +48,15 @@ export default function App() {
 
 function AppShell() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [authUser, setAuthUser] = useState<UserResponse | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const clearDiaryRef = useRef<(() => void) | null>(null)
+  const stashDiaryDraftRef = useRef<(() => void) | null>(null)
   const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme())
   const [authSessionKind, setAuthSessionKind] = useState<AuthSessionKind>('loading')
   const authRetryRef = useRef<() => void>(() => {})
-  const [logoutToastOpen, setLogoutToastOpen] = useState(false)
-
+  const [appToastMessage, setAppToastMessage] = useState<string | null>(null)
   const handleAuthChange = useCallback((user: UserResponse | null) => {
     setAuthUser(user)
   }, [])
@@ -50,9 +66,13 @@ function AppShell() {
       clearDiary: () => clearDiaryRef.current?.(),
       setAuthUser: () => setAuthUser(null),
       navigateHome: () => navigate('/', { replace: true }),
-      showLogoutToast: () => setLogoutToastOpen(true),
+      showLogoutToast: () => setAppToastMessage(LOGOUT_TOAST_MESSAGE),
     })
   }, [navigate])
+
+  const handleProtectedAuthLost = useCallback(() => {
+    handleProtectedApiUnauthorized(401)
+  }, [])
 
   const handleThemeToggle = useCallback(() => {
     setTheme((current) => {
@@ -78,13 +98,66 @@ function AppShell() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
+  useEffect(() => {
+    clearAuthReturnToUnlessMatchesPath(location.pathname)
+  }, [location.pathname])
+
+  const prevAuthUserRef = useRef<UserResponse | null>(null)
+  useEffect(() => {
+    if (prevAuthUserRef.current !== null && authUser === null) {
+      clearDiaryRef.current?.()
+    }
+    prevAuthUserRef.current = authUser
+  }, [authUser])
+
+  useEffect(() => {
+    return subscribeAuthSessionController({
+      onSessionExpired: () => {
+        stashDiaryDraftRef.current?.()
+        clearDiaryRef.current?.()
+        setAuthUser(null)
+        setAppToastMessage(SESSION_EXPIRED_TOAST_MESSAGE)
+      },
+      onAuthSyncSilent: () => {
+        authRetryRef.current()
+      },
+    })
+  }, [])
+
+  useEffect(() => {
+    const requestSilentRefresh = () => {
+      authRetryRef.current()
+    }
+
+    const disposeBroadcast = initAuthSessionBroadcast()
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestSilentRefresh()
+      }
+    }
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        requestSilentRefresh()
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      disposeBroadcast()
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [])
+
   return (
-      <div className="app-shell" data-theme={theme}>
-        {logoutToastOpen ? (
-          <AppToast message={LOGOUT_TOAST_MESSAGE} onClose={() => setLogoutToastOpen(false)} />
-        ) : null}
-        <header className="app-header">
-          <div className="app-header__inner">
+    <div className="app-shell" data-theme={theme}>
+      {appToastMessage ? (
+        <AppToast message={appToastMessage} onClose={() => setAppToastMessage(null)} />
+      ) : null}
+      <header className="app-header">
+        <div className="app-header__inner">
           <div className="app-header__row">
             <div className="app-header__top">
               <Link to="/" className="app-header__brand">
@@ -129,56 +202,71 @@ function AppShell() {
               </NavLink>
             </nav>
           </div>
+        </div>
+        {authSessionKind === 'server_error' && (
+          <div className="app-header__connectivity-banner" role="status">
+            <p className="app-header__connectivity-message">인증 서버에 연결할 수 없습니다.</p>
+            <button
+              type="button"
+              className="btn btn-ghost btn--compact"
+              onClick={() => authRetryRef.current()}
+            >
+              다시 시도
+            </button>
           </div>
-          {authSessionKind === 'server_error' && (
-            <div className="app-header__connectivity-banner" role="status">
-              <p className="app-header__connectivity-message">인증 서버에 연결할 수 없습니다.</p>
-              <button
-                type="button"
-                className="btn btn-ghost btn--compact"
-                onClick={() => authRetryRef.current()}
-              >
-                다시 시도
-              </button>
-            </div>
-          )}
-        </header>
-        <div className="app-main">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
+        )}
+      </header>
+      <div className="app-main">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route
+            path="/mypage"
+            element={
+              <DiaryPage
+                authUser={authUser}
+                onAuthUserChange={handleAuthChange}
+                onProtectedAuthLost={handleProtectedAuthLost}
+                registerClear={(fn) => {
+                  clearDiaryRef.current = fn
+                }}
+                registerStashDraft={(fn) => {
+                  stashDiaryDraftRef.current = fn
+                }}
+              />
+            }
+          />
+          <Route path="/community" element={<CommunityPage authUser={authUser} />} />
+          <Route
+            path="/community/posts/new"
+            element={
+              <CommunityPostComposePage
+                authUser={authUser}
+                authReady={authReady}
+                onProtectedAuthLost={handleProtectedAuthLost}
+              />
+            }
+          />
+          <Route
+            path="/community/posts/:postId"
+            element={
+              <CommunityPostDetailPage
+                authUser={authUser}
+                onProtectedAuthLost={handleProtectedAuthLost}
+              />
+            }
+          />
+          {import.meta.env.DEV ? (
             <Route
-              path="/mypage"
+              path="/dev/emotion-motion-preview"
               element={
-                <DiaryPage
-                  authUser={authUser}
-                  onAuthUserChange={handleAuthChange}
-                  registerClear={(fn) => {
-                    clearDiaryRef.current = fn
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <EmotionMotionPreviewPage />
+                </Suspense>
               }
             />
-            <Route path="/community" element={<CommunityPage authUser={authUser} />} />
-            <Route
-              path="/community/posts/new"
-              element={<CommunityPostComposePage authUser={authUser} authReady={authReady} />}
-            />
-            <Route
-              path="/community/posts/:postId"
-              element={<CommunityPostDetailPage authUser={authUser} />}
-            />
-            {import.meta.env.DEV ? (
-              <Route
-                path="/dev/emotion-motion-preview"
-                element={
-                  <Suspense fallback={null}>
-                    <EmotionMotionPreviewPage />
-                  </Suspense>
-                }
-              />
-            ) : null}
-          </Routes>
-        </div>
+          ) : null}
+        </Routes>
       </div>
+    </div>
   )
 }

@@ -9,15 +9,18 @@ import {
   uploadProfileAvatarToS3,
 } from './api/profileAvatar.ts'
 import { communityImageUploadUserMessage } from './communityImageUpload.ts'
+import { handleProfileApiFailure } from './profileApiFailure.ts'
 
 type ProfileAvatarUploadProps = {
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
 }
 
 export default function ProfileAvatarUpload({
   authUser,
   onAuthUserChange,
+  onProtectedAuthLost,
 }: ProfileAvatarUploadProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(authUser.avatarViewUrl ?? null)
   const [uploading, setUploading] = useState(false)
@@ -63,6 +66,9 @@ export default function ProfileAvatarUpload({
     const req = await requestProfileAvatarUpload(file.type, file.size)
     if (!req.ok) {
       setUploading(false)
+      if (await handleProfileApiFailure(req, onProtectedAuthLost)) {
+        return
+      }
       setError(req.message ?? '프로필 사진 업로드 준비에 실패했습니다.')
       setPreviewUrl(authUser.avatarViewUrl ?? null)
       return
@@ -81,6 +87,9 @@ export default function ProfileAvatarUpload({
     setUploading(false)
     if (!attached.ok) {
       void abandonProfileAvatarUpload(req.uploadId)
+      if (await handleProfileApiFailure(attached, onProtectedAuthLost)) {
+        return
+      }
       setError(attached.message ?? '프로필 사진 저장에 실패했습니다.')
       setPreviewUrl(authUser.avatarViewUrl ?? null)
       return
@@ -97,6 +106,9 @@ export default function ProfileAvatarUpload({
     const result = await removeProfileAvatar()
     setRemoving(false)
     if (!result.ok) {
+      if (await handleProfileApiFailure(result, onProtectedAuthLost)) {
+        return
+      }
       setError(result.message ?? '프로필 사진 삭제에 실패했습니다.')
       return
     }

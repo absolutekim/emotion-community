@@ -1,6 +1,23 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { consumeAuthReturnTo, OPEN_LOGIN_EVENT } from './authReturnNavigation.ts'
+import {
+  clearAuthReturnTo,
+  consumeAuthReturnTo,
+  OPEN_LOGIN_EVENT,
+} from './authReturnNavigation.ts'
+import {
+  discardAuthComposeDraftsForOtherUser,
+} from './authComposerDraftStore.ts'
+import {
+  bumpAuthSessionEpoch,
+  markAuthSessionEnded,
+  markAuthSessionEstablished,
+  notifyAuthSessionChangedExternally,
+  reportProtectedApiUnauthorized,
+  SESSION_EXPIRED_LOGIN_NOTICE,
+  shouldTreatMeAsSessionExpiry,
+  subscribeAuthSessionController,
+} from './authSessionController.ts'
 import {
   fetchMe,
   login,
@@ -45,6 +62,11 @@ export default function AuthSection({
   const navigate = useNavigate()
   const [session, setSession] = useState<AuthSessionState>({ kind: 'loading' })
   const [formView, setFormView] = useState<AuthFormView>('none')
+  const refreshInFlightRef = useRef(false)
+  const sessionKindRef = useRef(session.kind)
+  const authUserRef = useRef(authUser)
+  sessionKindRef.current = session.kind
+  authUserRef.current = authUser
 
   const [loginId, setLoginId] = useState('')
   const [nickname, setNickname] = useState('')
@@ -55,21 +77,60 @@ export default function AuthSection({
   const [submitting, setSubmitting] = useState(false)
   const [logoutSubmitting, setLogoutSubmitting] = useState(false)
 
-  const loadSession = useCallback(async () => {
-    setSession({ kind: 'loading' })
-    const result = await fetchMe()
-    if (result.status === 'authenticated') {
-      setSession({ kind: 'authenticated', user: result.user })
-    } else if (result.status === 'unauthenticated') {
-      setSession({ kind: 'unauthenticated' })
-    } else {
+  const refreshSession = useCallback(
+    async (options: { initial: boolean; fromBroadcast?: boolean }) => {
+      if (refreshInFlightRef.current) {
+        return
+      }
+      refreshInFlightRef.current = true
+
+      const wasAuthenticated =
+        sessionKindRef.current === 'authenticated' || authUserRef.current !== null
+
+      if (options.initial) {
+        setSession({ kind: 'loading' })
+      }
+
+      const result = await fetchMe()
+      refreshInFlightRef.current = false
+
+      if (result.status === 'authenticated') {
+        markAuthSessionEstablished()
+        discardAuthComposeDraftsForOtherUser(result.user.id)
+        setSession({ kind: 'authenticated', user: result.user })
+        return
+      }
+
+      if (result.status === 'unauthenticated') {
+        if (options.initial) {
+          setSession({ kind: 'unauthenticated' })
+          return
+        }
+        if (options.fromBroadcast) {
+          markAuthSessionEnded()
+          setSession({ kind: 'unauthenticated' })
+          return
+        }
+        if (shouldTreatMeAsSessionExpiry(wasAuthenticated, false)) {
+          reportProtectedApiUnauthorized()
+          setSession({ kind: 'unauthenticated' })
+          setFormView('login')
+          setFormNotice(SESSION_EXPIRED_LOGIN_NOTICE)
+          return
+        }
+        markAuthSessionEnded()
+        setSession({ kind: 'unauthenticated' })
+        return
+      }
+
       setSession({ kind: 'server_error' })
-    }
-  }, [])
+    },
+    [],
+  )
 
   useEffect(() => {
-    void loadSession()
-  }, [loadSession])
+    void refreshSession({ initial: true })
+  }, [refreshSession])
 
   useEffect(() => {
     const onOpenLogin = () => openLogin()
@@ -78,14 +139,29 @@ export default function AuthSection({
   }, [])
 
   useEffect(() => {
+    return subscribeAuthSessionController({
+      onSessionExpired: () => {
+        setSession({ kind: 'unauthenticated' })
+        setFormView('login')
+        setFormNotice(SESSION_EXPIRED_LOGIN_NOTICE)
+        setFormError(null)
+        setPassword('')
+      },
+      onAuthSyncSilent: () => {
+        void refreshSession({ initial: false, fromBroadcast: true })
+      },
+    })
+  }, [refreshSession])
+
+  useEffect(() => {
     onSessionKindChange?.(session.kind)
   }, [session.kind, onSessionKindChange])
 
   useEffect(() => {
     onRegisterRetry?.(() => {
-      void loadSession()
+      void refreshSession({ initial: false })
     })
-  }, [loadSession, onRegisterRetry])
+  }, [refreshSession, onRegisterRetry])
 
   useEffect(() => {
     if (session.kind === 'loading') {
@@ -141,6 +217,7 @@ export default function AuthSection({
     setFieldErrors({})
     setNickname('')
     setPassword('')
+    clearAuthReturnTo()
   }
 
   async function handleSignupSubmit(event: FormEvent) {
@@ -205,11 +282,15 @@ export default function AuthSection({
     setSubmitting(false)
 
     if (result.ok) {
+      markAuthSessionEstablished()
+      discardAuthComposeDraftsForOtherUser(result.data.id)
+      bumpAuthSessionEpoch()
       setSession({ kind: 'authenticated', user: result.data })
       setFormView('none')
       setPassword('')
       setFormError(null)
       setFormNotice(null)
+      notifyAuthSessionChangedExternally()
       const returnTo = consumeAuthReturnTo()
       if (returnTo) {
         navigate(returnTo)
