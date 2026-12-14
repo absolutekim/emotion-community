@@ -34,7 +34,8 @@ export default function TodayEmotionPublicSettingsCard({
       <h2 className="card__title">오늘의 감정 공개</h2>
       <p className="status-muted settings-hint">
         켜면 커뮤니티에서 닉네임 아래에 오늘(한국 시간) 저장한 일기의 감정만 보여 줍니다. 일기
-        본문은 공개되지 않습니다.
+        본문은 공개되지 않습니다. 로그인하지 않은 방문자도 목록·상세·댓글을 볼 때 이 감정 표시를
+        확인할 수 있습니다.
       </p>
       <label className="toggle-row">
         <input
