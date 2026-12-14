@@ -24,14 +24,19 @@ vi.mock('./EmotionAnimatedResultCard.tsx', () => ({
   },
 }))
 
-vi.mock('./NicknameSettingsCard.tsx', () => ({ default: () => null }))
+vi.mock('./MypageProfileHero.tsx', () => ({ default: () => null }))
 vi.mock('./DiaryListSection.tsx', () => ({ default: () => null }))
 vi.mock('./DiaryEmotionCalendar.tsx', () => ({ default: () => null }))
 vi.mock('./CommunityReplyNotificationsSection.tsx', () => ({ default: () => null }))
 vi.mock('./MyCommunityActivitySection.tsx', () => ({ default: () => null }))
 vi.mock('./DiaryEmotionStats.tsx', () => ({ default: () => null }))
 
-const authUser: UserResponse = { id: 1, loginId: 'motion_test', nickname: 'T', todayEmotionPublic: false }
+const authUser: UserResponse = {
+  id: 1,
+  loginId: 'motion_test',
+  nickname: 'T',
+  todayEmotionPublic: false,
+}
 
 describe('DiaryPage motion playToken (login save-only)', () => {
   beforeEach(() => {

@@ -27,7 +27,7 @@ export default function DiaryEmotionStats({ diaries }: Props) {
         감정 통계 (목록 기준)
       </h2>
       <p className="status-muted composer-hint">
-        저장된 대표 감정 문자열을 그대로 집계합니다. 예전 7분류 일기와 새 세부 감정이 함께 표시될 수 있습니다.
+        저장한 일기를 바탕으로 감정별 기록 횟수를 보여드려요.
       </p>
       <MotionLessStats counts={counts} />
     </section>
