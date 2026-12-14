@@ -10,6 +10,7 @@ type ProfileEditPanelProps = {
   onClose: () => void
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
 }
 
 export default function ProfileEditPanel({
@@ -17,6 +18,7 @@ export default function ProfileEditPanel({
   onClose,
   authUser,
   onAuthUserChange,
+  onProtectedAuthLost,
 }: ProfileEditPanelProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -48,10 +50,26 @@ export default function ProfileEditPanel({
           </button>
         </header>
         <div className="profile-edit-dialog__body account-settings account-settings--dialog">
-          <ProfileAvatarUpload authUser={authUser} onAuthUserChange={onAuthUserChange} />
-          <ProfileBackgroundUpload authUser={authUser} onAuthUserChange={onAuthUserChange} />
-          <NicknameSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
-          <TodayEmotionPublicSettingsCard authUser={authUser} onAuthUserChange={onAuthUserChange} />
+          <ProfileAvatarUpload
+            authUser={authUser}
+            onAuthUserChange={onAuthUserChange}
+            onProtectedAuthLost={onProtectedAuthLost}
+          />
+          <ProfileBackgroundUpload
+            authUser={authUser}
+            onAuthUserChange={onAuthUserChange}
+            onProtectedAuthLost={onProtectedAuthLost}
+          />
+          <NicknameSettingsCard
+            authUser={authUser}
+            onAuthUserChange={onAuthUserChange}
+            onProtectedAuthLost={onProtectedAuthLost}
+          />
+          <TodayEmotionPublicSettingsCard
+            authUser={authUser}
+            onAuthUserChange={onAuthUserChange}
+            onProtectedAuthLost={onProtectedAuthLost}
+          />
         </div>
       </div>
     </dialog>

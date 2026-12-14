@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import type { UserResponse } from './api/auth.ts'
 import { updateTodayEmotionPublic } from './api/auth.ts'
+import { handleProfileApiFailure } from './profileApiFailure.ts'
 
 type TodayEmotionPublicSettingsCardProps = {
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
 }
 
 export default function TodayEmotionPublicSettingsCard({
   authUser,
   onAuthUserChange,
+  onProtectedAuthLost,
 }: TodayEmotionPublicSettingsCardProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,6 +26,9 @@ export default function TodayEmotionPublicSettingsCard({
     const result = await updateTodayEmotionPublic(enabled)
     setSaving(false)
     if (!result.ok) {
+      if (await handleProfileApiFailure(result, onProtectedAuthLost)) {
+        return
+      }
       setError(result.message ?? '설정 저장에 실패했습니다.')
       return
     }

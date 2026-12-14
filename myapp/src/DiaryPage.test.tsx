@@ -26,9 +26,11 @@ function renderDiary(authUser: UserResponse | null) {
     <DiaryPage
       authUser={authUser}
       onAuthUserChange={onAuthUserChange}
+      onProtectedAuthLost={vi.fn()}
       registerClear={(fn) => {
         registerClear(fn)
       }}
+      registerStashDraft={() => {}}
     />,
   )
   return { ...view, registerClear, onAuthUserChange }
@@ -61,7 +63,13 @@ describe('DiaryPage auth boundary (rendered)', () => {
     await user.click(screen.getByRole('button', { name: '대표 감정 확인' }))
 
     rerender(
-      <DiaryPage authUser={userB} onAuthUserChange={vi.fn()} registerClear={() => {}} />,
+      <DiaryPage
+        authUser={userB}
+        onAuthUserChange={vi.fn()}
+        onProtectedAuthLost={vi.fn()}
+        registerClear={() => {}}
+        registerStashDraft={() => {}}
+      />,
     )
 
     expect(screen.queryByText('행복')).not.toBeInTheDocument()
@@ -88,7 +96,9 @@ describe('DiaryPage auth boundary (rendered)', () => {
       <DiaryPage
         authUser={{ ...userA, nickname: 'A refreshed' }}
         onAuthUserChange={vi.fn()}
+        onProtectedAuthLost={vi.fn()}
         registerClear={() => {}}
+        registerStashDraft={() => {}}
       />,
     )
 

@@ -6,12 +6,13 @@ import {
   type MyCommunityCommentItem,
   type MyCommunityPostItem,
 } from './api/community.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { communityFocusPath } from './communityFocus.ts'
 
 type MyCommunityActivitySectionProps = {
   userId: number
   listOwnerRef: MutableRefObject<number | null>
-  onAuthCleared: () => void
+  onProtectedAuthLost: () => void
 }
 
 function formatCreatedAt(iso: string): string {
@@ -25,7 +26,7 @@ function formatCreatedAt(iso: string): string {
 export default function MyCommunityActivitySection({
   userId,
   listOwnerRef,
-  onAuthCleared,
+  onProtectedAuthLost,
 }: MyCommunityActivitySectionProps) {
   const [posts, setPosts] = useState<MyCommunityPostItem[]>([])
   const [comments, setComments] = useState<MyCommunityCommentItem[]>([])
@@ -46,12 +47,17 @@ export default function MyCommunityActivitySection({
     if (listOwnerRef.current !== ownerId) {
       return
     }
-    if (
-      (!postsResult.ok && postsResult.status === 401) ||
-      (!commentsResult.ok && commentsResult.status === 401)
-    ) {
-      onAuthCleared()
-      return
+    if (!postsResult.ok) {
+      if (await handleProtectedApiFailure(postsResult.status, null)) {
+        onProtectedAuthLost()
+        return
+      }
+    }
+    if (!commentsResult.ok) {
+      if (await handleProtectedApiFailure(commentsResult.status, null)) {
+        onProtectedAuthLost()
+        return
+      }
     }
     if (!postsResult.ok || !commentsResult.ok) {
       setPosts([])
@@ -61,7 +67,7 @@ export default function MyCommunityActivitySection({
     }
     setPosts(postsResult.data)
     setComments(commentsResult.data)
-  }, [listOwnerRef, onAuthCleared])
+  }, [listOwnerRef, onProtectedAuthLost])
 
   useEffect(() => {
     void load(userId)

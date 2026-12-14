@@ -8,14 +8,27 @@ import {
   type CommunityPostResponse,
 } from './api/community.ts'
 import { communityImageUploadUserMessage } from './communityImageUpload.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
+import {
+  stashCommunityComposeDraft,
+  takeCommunityComposeDraftForUser,
+} from './authComposerDraftStore.ts'
 
 type Props = {
+  authUserId: number
   disabled?: boolean
   onCancel: () => void
   onSuccess: (post: CommunityPostResponse) => void
+  onProtectedAuthLost: () => void
 }
 
-export default function CommunityPostComposeForm({ disabled, onCancel, onSuccess }: Props) {
+export default function CommunityPostComposeForm({
+  authUserId,
+  disabled,
+  onCancel,
+  onSuccess,
+  onProtectedAuthLost,
+}: Props) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -42,12 +55,21 @@ export default function CommunityPostComposeForm({ disabled, onCancel, onSuccess
   }, [])
 
   useEffect(() => {
+    const restored = takeCommunityComposeDraftForUser(authUserId)
+    if (restored) {
+      setTitle(restored.title)
+      setBody(restored.body)
+    }
+  }, [authUserId])
+
+  useEffect(() => {
     return () => {
+      stashCommunityComposeDraft(authUserId, title, body)
       if (imagePreviewUrl) {
         URL.revokeObjectURL(imagePreviewUrl)
       }
     }
-  }, [imagePreviewUrl])
+  }, [authUserId, title, body, imagePreviewUrl])
 
   async function handleImageChange(file: File | null) {
     abandonPendingUpload(pendingUploadId)
@@ -71,6 +93,10 @@ export default function CommunityPostComposeForm({ disabled, onCancel, onSuccess
     const req = await requestCommunityPostImageUpload(file.type, file.size)
     if (!req.ok) {
       setImageUploading(false)
+      if (await handleProtectedApiFailure(req.status, req.message ?? null)) {
+        onProtectedAuthLost()
+        return
+      }
       setFormError(req.message ?? '이미지 업로드 준비에 실패했습니다.')
       clearPendingImage()
       return
@@ -121,6 +147,10 @@ export default function CommunityPostComposeForm({ disabled, onCancel, onSuccess
     setSubmitting(false)
 
     if (!result.ok) {
+      if (await handleProtectedApiFailure(result.status, result.message ?? null)) {
+        onProtectedAuthLost()
+        return
+      }
       abandonPendingUpload(pendingUploadId)
       setFormError(result.message ?? '게시글 작성에 실패했습니다.')
       if (pendingUploadId !== null) {

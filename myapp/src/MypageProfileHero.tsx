@@ -7,6 +7,7 @@ import { fetchSelfTodayEmotionForDisplay } from './selfTodayEmotion.ts'
 type MypageProfileHeroProps = {
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
   /** Bump when diary list / calendar changes so today's emotion refreshes. */
   todayEmotionRefreshToken?: number
 }
@@ -19,10 +20,15 @@ function displayName(authUser: UserResponse): string {
 export default function MypageProfileHero({
   authUser,
   onAuthUserChange,
+  onProtectedAuthLost,
   todayEmotionRefreshToken = 0,
 }: MypageProfileHeroProps) {
   const [editOpen, setEditOpen] = useState(false)
   const [selfTodayEmotion, setSelfTodayEmotion] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    setEditOpen(false)
+  }, [authUser.id])
 
   useEffect(() => {
     let cancelled = false
@@ -92,6 +98,7 @@ export default function MypageProfileHero({
         onClose={() => setEditOpen(false)}
         authUser={authUser}
         onAuthUserChange={onAuthUserChange}
+        onProtectedAuthLost={onProtectedAuthLost}
       />
     </>
   )

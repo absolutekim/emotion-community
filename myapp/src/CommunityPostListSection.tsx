@@ -13,6 +13,7 @@ import {
   type CommunityPostResponse,
 } from './api/community.ts'
 import type { UserResponse } from './api/auth.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.ts'
 import { formatCommunityDetailDateTime } from './communityListDisplay.ts'
 import AuthorCommunityMeta from './AuthorCommunityMeta.tsx'
@@ -23,7 +24,7 @@ type CommunityPostListSectionProps = {
   listOwnerRef: MutableRefObject<number | null>
   onPostUpdated: (post: CommunityPostResponse) => void
   onPostRemoved: (id: number) => void
-  onAuthCleared: () => void
+  onProtectedAuthLost: () => void
   focusTarget?: CommunityFocusTarget | null
   presentation?: 'feed' | 'detail'
 }
@@ -34,12 +35,35 @@ export default function CommunityPostListSection({
   listOwnerRef,
   onPostUpdated,
   onPostRemoved,
-  onAuthCleared,
+  onProtectedAuthLost,
   focusTarget = null,
   presentation = 'feed',
 }: CommunityPostListSectionProps) {
+  const handleApiAuthFailure = async (status: number | undefined, message?: string | null) => {
+    if (await handleProtectedApiFailure(status, message)) {
+      onProtectedAuthLost()
+      return true
+    }
+    return false
+  }
+
   const TitleTag = presentation === 'detail' ? 'h1' : 'h3'
   const appliedFocusRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (authUser !== null) {
+      return
+    }
+    setEditingId(null)
+    setEditTitle('')
+    setEditBody('')
+    setEditError(null)
+    setEditingCommentId(null)
+    setEditCommentBody('')
+    setReplyingTo(null)
+    setReplyDraft('')
+    setCommentDraftByPostId({})
+  }, [authUser])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editBody, setEditBody] = useState('')
@@ -187,7 +211,7 @@ export default function CommunityPostListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -202,6 +226,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setCommentsError(result.message ?? '댓글 작성에 실패했습니다.')
       return
     }
@@ -238,7 +265,7 @@ export default function CommunityPostListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -253,6 +280,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setCommentsError(result.message ?? '댓글 수정에 실패했습니다.')
       return
     }
@@ -272,7 +302,7 @@ export default function CommunityPostListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -287,6 +317,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setCommentsError(result.message ?? '댓글 삭제에 실패했습니다.')
       return
     }
@@ -322,7 +355,7 @@ export default function CommunityPostListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -337,6 +370,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setCommentsError(result.message ?? '답글 작성에 실패했습니다.')
       return
     }
@@ -366,7 +402,7 @@ export default function CommunityPostListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -381,6 +417,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setEditError(result.message ?? '게시글 수정에 실패했습니다.')
       return
     }
@@ -397,7 +436,7 @@ export default function CommunityPostListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -414,6 +453,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setEditError(result.message ?? '게시글 삭제에 실패했습니다.')
       return
     }
@@ -624,7 +666,7 @@ export default function CommunityPostListSection({
     if (recommendingPostId !== null) return
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -639,6 +681,9 @@ export default function CommunityPostListSection({
     }
 
     if (!result.ok) {
+      if (await handleApiAuthFailure(result.status, result.message)) {
+        return
+      }
       setEditError(result.message ?? '추천 처리에 실패했습니다.')
       return
     }

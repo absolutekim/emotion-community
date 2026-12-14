@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type MutableRefObject } from 'react'
 import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
+import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
 import EmotionStaticDisplay from './EmotionStaticDisplay.tsx'
 
@@ -12,7 +13,7 @@ type DiaryListSectionProps = {
   listOwnerRef: MutableRefObject<number | null>
   onDiaryUpdated: (entry: DiaryResponse) => void
   onDiaryRemoved: (id: number) => void
-  onAuthCleared: () => void
+  onProtectedAuthLost: () => void
 }
 
 function formatCreatedAt(iso: string): string {
@@ -32,7 +33,7 @@ export default function DiaryListSection({
   listOwnerRef,
   onDiaryUpdated,
   onDiaryRemoved,
-  onAuthCleared,
+  onProtectedAuthLost,
 }: DiaryListSectionProps) {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editContent, setEditContent] = useState('')
@@ -67,7 +68,7 @@ export default function DiaryListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -82,6 +83,10 @@ export default function DiaryListSection({
     }
 
     if (!result.ok) {
+      if (await handleProtectedApiFailure(result.status, result.message ?? null)) {
+        onProtectedAuthLost()
+        return
+      }
       setEditError(result.message ?? '일기 수정에 실패했습니다.')
       return
     }
@@ -98,7 +103,7 @@ export default function DiaryListSection({
 
     const ownerAtStart = listOwnerRef.current
     if (ownerAtStart === null) {
-      onAuthCleared()
+      onProtectedAuthLost()
       return
     }
 
@@ -113,6 +118,10 @@ export default function DiaryListSection({
     }
 
     if (!result.ok) {
+      if (await handleProtectedApiFailure(result.status, result.message ?? null)) {
+        onProtectedAuthLost()
+        return
+      }
       setEditError(result.message ?? '일기 삭제에 실패했습니다.')
       return
     }

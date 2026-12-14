@@ -10,15 +10,18 @@ import {
 } from './api/profileBackground.ts'
 import { communityImageUploadUserMessage } from './communityImageUpload.ts'
 import { prepareProfileBackgroundFile } from './profileBackgroundImage.ts'
+import { handleProfileApiFailure } from './profileApiFailure.ts'
 
 type ProfileBackgroundUploadProps = {
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
+  onProtectedAuthLost: () => void
 }
 
 export default function ProfileBackgroundUpload({
   authUser,
   onAuthUserChange,
+  onProtectedAuthLost,
 }: ProfileBackgroundUploadProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(authUser.backgroundViewUrl ?? null)
   const [uploading, setUploading] = useState(false)
@@ -75,6 +78,9 @@ export default function ProfileBackgroundUpload({
     const req = await requestProfileBackgroundUpload(file.type, file.size)
     if (!req.ok) {
       setUploading(false)
+      if (await handleProfileApiFailure(req, onProtectedAuthLost)) {
+        return
+      }
       setError(req.message ?? '배경 이미지 업로드 준비에 실패했습니다.')
       setPreviewUrl(authUser.backgroundViewUrl ?? null)
       return
@@ -93,6 +99,9 @@ export default function ProfileBackgroundUpload({
     setUploading(false)
     if (!attached.ok) {
       void abandonProfileBackgroundUpload(req.uploadId)
+      if (await handleProfileApiFailure(attached, onProtectedAuthLost)) {
+        return
+      }
       setError(attached.message ?? '배경 이미지 저장에 실패했습니다.')
       setPreviewUrl(authUser.backgroundViewUrl ?? null)
       return
@@ -109,6 +118,9 @@ export default function ProfileBackgroundUpload({
     const result = await removeProfileBackground()
     setRemoving(false)
     if (!result.ok) {
+      if (await handleProfileApiFailure(result, onProtectedAuthLost)) {
+        return
+      }
       setError(result.message ?? '배경 이미지 삭제에 실패했습니다.')
       return
     }
