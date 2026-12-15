@@ -21,6 +21,7 @@ import EmotionAnimatedResultCard from './EmotionAnimatedResultCard.tsx'
 import DiaryEmotionStats from './DiaryEmotionStats.tsx'
 import { isDiaryComposeDirty } from './unsavedComposeDirty.ts'
 import { useUnsavedComposeGuard } from './useUnsavedComposeGuard.ts'
+import ReadFetchErrorPanel from './ReadFetchErrorPanel.tsx'
 
 type DiaryPageProps = {
   authUser: UserResponse | null
@@ -30,6 +31,7 @@ type DiaryPageProps = {
   onWithdrawSuccess: () => void
   registerClear: (fn: () => void) => void
   registerStashDraft: (fn: () => void) => void
+  onShowToast?: (message: string) => void
 }
 
 type AnalyzeEmotionRequest = {
@@ -58,9 +60,13 @@ export default function DiaryPage({
   onWithdrawSuccess,
   registerClear,
   registerStashDraft,
+  onShowToast,
 }: DiaryPageProps) {
   const [diaries, setDiaries] = useState<DiaryResponse[]>([])
   const [listLoading, setListLoading] = useState(false)
+  const [listLoadError, setListLoadError] = useState<string | null>(null)
+  const [listRetrying, setListRetrying] = useState(false)
+  const listLoadRevisionRef = useRef(0)
   const [listHasMore, setListHasMore] = useState(false)
   const [listLoadMoreLoading, setListLoadMoreLoading] = useState(false)
   const [calendarRefresh, setCalendarRefresh] = useState(0)
@@ -108,17 +114,18 @@ export default function DiaryPage({
 
   const loadDiariesForUser = useCallback(async (userId: number) => {
     const ownerAtStart = userId
+    const revision = ++listLoadRevisionRef.current
     listOwnerRef.current = userId
     setListLoading(true)
-    setDiaries([])
-    setListHasMore(false)
+    setListLoadError(null)
 
     const result = await fetchDiaryPage()
-    setListLoading(false)
-
-    if (listOwnerRef.current !== ownerAtStart) {
+    if (revision !== listLoadRevisionRef.current || listOwnerRef.current !== ownerAtStart) {
       return
     }
+    setListLoading(false)
+    setListRetrying(false)
+
     if (result.ok) {
       setDiaries(result.data.items)
       setListHasMore(result.data.hasMore)
@@ -126,7 +133,11 @@ export default function DiaryPage({
     }
     if (await handleProtectedApiFailure(result.status, null)) {
       onProtectedAuthLost()
+      return
     }
+    setDiaries([])
+    setListHasMore(false)
+    setListLoadError('일기 목록을 불러올 수 없습니다.')
   }, [onProtectedAuthLost])
 
   const loadMoreDiaries = useCallback(async () => {
@@ -426,8 +437,23 @@ export default function DiaryPage({
           refreshToken={calendarRefresh}
         />
       )}
-      {authUser && !listLoading && diaries.length > 0 && <DiaryEmotionStats diaries={diaries} />}
-      {authUser && (
+      {authUser && !listLoading && !listLoadError && diaries.length > 0 && (
+        <DiaryEmotionStats diaries={diaries} />
+      )}
+      {authUser && listLoadError && (
+        <ReadFetchErrorPanel
+          message={listLoadError}
+          retrying={listRetrying || listLoading}
+          onRetry={() => {
+            if (!authUser) {
+              return
+            }
+            setListRetrying(true)
+            void loadDiariesForUser(authUser.id)
+          }}
+        />
+      )}
+      {authUser && !listLoadError && (
         <DiaryListSection
           key={authUser.id}
           diaries={diaries}
@@ -445,6 +471,7 @@ export default function DiaryPage({
             setCalendarRefresh((n) => n + 1)
           }}
           onProtectedAuthLost={onProtectedAuthLost}
+          onShowToast={onShowToast}
         />
       )}
     </main>

@@ -125,6 +125,10 @@ export default function AppShell() {
     authRetryRef.current = fn
   }, [])
 
+  const showAppToast = useCallback((message: string) => {
+    setAppToastMessage(message)
+  }, [])
+
   const shellContext = useMemo<AppShellContextValue>(
     () => ({
       authUser,
@@ -138,6 +142,7 @@ export default function AppShell() {
       registerClearDiary,
       registerStashDiaryDraft,
       registerAuthRetry,
+      showAppToast,
     }),
     [
       authUser,
@@ -151,6 +156,7 @@ export default function AppShell() {
       registerClearDiary,
       registerStashDiaryDraft,
       registerAuthRetry,
+      showAppToast,
     ],
   )
 

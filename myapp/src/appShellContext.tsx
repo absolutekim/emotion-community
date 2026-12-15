@@ -14,6 +14,7 @@ export type AppShellContextValue = {
   registerClearDiary: (fn: () => void) => void
   registerStashDiaryDraft: (fn: () => void) => void
   registerAuthRetry: (fn: () => void) => void
+  showAppToast: (message: string) => void
 }
 
 const AppShellContext = createContext<AppShellContextValue | null>(null)

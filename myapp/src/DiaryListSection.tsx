@@ -5,6 +5,7 @@ import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
 import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
 import EmotionStaticDisplay from './EmotionStaticDisplay.tsx'
+import { DIARY_DELETED_TOAST_MESSAGE, DIARY_UPDATED_TOAST_MESSAGE } from './appToastMessages.ts'
 
 type DiaryListSectionProps = {
   diaries: DiaryResponse[]
@@ -16,6 +17,7 @@ type DiaryListSectionProps = {
   onDiaryUpdated: (entry: DiaryResponse) => void
   onDiaryRemoved: (id: number) => void
   onProtectedAuthLost: () => void
+  onShowToast?: (message: string) => void
 }
 
 function formatCreatedAt(iso: string): string {
@@ -36,6 +38,7 @@ export default function DiaryListSection({
   onDiaryUpdated,
   onDiaryRemoved,
   onProtectedAuthLost,
+  onShowToast,
 }: DiaryListSectionProps) {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editContent, setEditContent] = useState('')
@@ -112,6 +115,7 @@ export default function DiaryListSection({
     }
 
     onDiaryUpdated(result.data)
+    onShowToast?.(DIARY_UPDATED_TOAST_MESSAGE)
     cancelEdit()
   }
 
@@ -150,6 +154,7 @@ export default function DiaryListSection({
       cancelEdit()
     }
     onDiaryRemoved(entryId)
+    onShowToast?.(DIARY_DELETED_TOAST_MESSAGE)
   }
 
   return (

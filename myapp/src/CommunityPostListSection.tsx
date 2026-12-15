@@ -29,6 +29,7 @@ import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { buildCommentTree, type CommentTreeNode } from './communityCommentTree.ts'
 import { formatCommunityDetailDateTime } from './communityListDisplay.ts'
 import AuthorCommunityMeta from './AuthorCommunityMeta.tsx'
+import ReadFetchErrorPanel from './ReadFetchErrorPanel.tsx'
 
 type CommunityPostListSectionProps = {
   posts: CommunityPostResponse[]
@@ -89,6 +90,8 @@ export default function CommunityPostListSection({
   const [commentsByPostId, setCommentsByPostId] = useState<Record<number, CommunityPostCommentResponse[]>>({})
   const [commentsLoadingPostId, setCommentsLoadingPostId] = useState<number | null>(null)
   const [commentsError, setCommentsError] = useState<string | null>(null)
+  const [commentsErrorPostId, setCommentsErrorPostId] = useState<number | null>(null)
+  const commentsLoadRevisionRef = useRef(0)
   const [commentDraftByPostId, setCommentDraftByPostId] = useState<Record<number, string>>({})
   const [commentSubmittingPostId, setCommentSubmittingPostId] = useState<number | null>(null)
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null)
@@ -120,6 +123,7 @@ export default function CommunityPostListSection({
     setCommentsByPostId({})
     setCommentsLoadingPostId(null)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
     setCommentDraftByPostId({})
     setCommentSubmittingPostId(null)
     setDeletingCommentId(null)
@@ -194,17 +198,28 @@ export default function CommunityPostListSection({
   }, [focusTarget, posts, commentsByPostId])
 
   const loadComments = useCallback(async (postId: number): Promise<CommunityPostCommentResponse[] | null> => {
+    const revision = ++commentsLoadRevisionRef.current
     setCommentsLoadingPostId(postId)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
     try {
       const list = await fetchCommunityPostComments(postId)
+      if (revision !== commentsLoadRevisionRef.current) {
+        return null
+      }
       setCommentsByPostId((prev) => ({ ...prev, [postId]: list }))
       return list
     } catch {
+      if (revision !== commentsLoadRevisionRef.current) {
+        return null
+      }
       setCommentsError('댓글을 불러오지 못했습니다.')
+      setCommentsErrorPostId(postId)
       return null
     } finally {
-      setCommentsLoadingPostId(null)
+      if (revision === commentsLoadRevisionRef.current) {
+        setCommentsLoadingPostId(null)
+      }
     }
   }, [])
 
@@ -306,6 +321,7 @@ export default function CommunityPostListSection({
       const collapse = () => {
         setExpandedCommentsPostId(null)
         setCommentsError(null)
+    setCommentsErrorPostId(null)
         if (replyingTo?.postId === postId) {
           cancelReply()
         }
@@ -365,6 +381,7 @@ export default function CommunityPostListSection({
 
     setCommentSubmittingPostId(postId)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
 
     const result = await createCommunityPostComment(postId, draft)
     setCommentSubmittingPostId(null)
@@ -394,6 +411,7 @@ export default function CommunityPostListSection({
     setEditingCommentId(comment.id)
     setEditCommentBody(comment.body)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
   }
 
   function cancelCommentEdit() {
@@ -401,6 +419,7 @@ export default function CommunityPostListSection({
     setEditCommentBody('')
     setCommentEditSaving(false)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
   }
 
   async function handleCommentSave(commentId: number, postId: number) {
@@ -419,6 +438,7 @@ export default function CommunityPostListSection({
 
     setCommentEditSaving(true)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
 
     const result = await updateCommunityPostComment(commentId, trimmed)
     setCommentEditSaving(false)
@@ -456,6 +476,7 @@ export default function CommunityPostListSection({
 
     setDeletingCommentId(commentId)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
 
     const result = await deleteCommunityPostComment(commentId)
     setDeletingCommentId(null)
@@ -487,6 +508,7 @@ export default function CommunityPostListSection({
     })
     setReplyDraft('')
     setCommentsError(null)
+    setCommentsErrorPostId(null)
     cancelCommentEdit()
   }
 
@@ -509,6 +531,7 @@ export default function CommunityPostListSection({
 
     setReplySubmittingParentId(parentId)
     setCommentsError(null)
+    setCommentsErrorPostId(null)
 
     const result = await createCommunityPostComment(postId, draft, parentId)
     setReplySubmittingParentId(null)
@@ -664,6 +687,7 @@ export default function CommunityPostListSection({
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
                 setEditCommentBody(e.target.value)
                 setCommentsError(null)
+    setCommentsErrorPostId(null)
               }}
               disabled={commentEditSaving}
             />
@@ -774,6 +798,7 @@ export default function CommunityPostListSection({
                     onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
                       setReplyDraft(e.target.value)
                       setCommentsError(null)
+    setCommentsErrorPostId(null)
                     }}
                     disabled={replySubmittingParentId === comment.id}
                   />
@@ -856,10 +881,12 @@ export default function CommunityPostListSection({
           {editError}
         </p>
       )}
-      {commentsError && (
-        <p className="alert alert--error" role="alert">
-          {commentsError}
-        </p>
+      {commentsError && commentsErrorPostId !== null && (
+        <ReadFetchErrorPanel
+          message={commentsError}
+          retrying={commentsLoadingPostId === commentsErrorPostId}
+          onRetry={() => void loadComments(commentsErrorPostId)}
+        />
       )}
       <ul className="post-list">
         {posts.map((post) => (
@@ -1037,6 +1064,7 @@ export default function CommunityPostListSection({
                               [post.id]: e.target.value,
                             }))
                             setCommentsError(null)
+    setCommentsErrorPostId(null)
                           }}
                           disabled={commentSubmittingPostId === post.id}
                         />

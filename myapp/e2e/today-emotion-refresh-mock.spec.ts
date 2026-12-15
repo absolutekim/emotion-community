@@ -10,6 +10,7 @@ import {
 const KOREA_EVE = new Date('2026-01-01T14:59:30.000Z')
 
 test.describe('today emotion refresh (mocked API)', () => {
+  test.describe.configure({ mode: 'serial' })
   test('after Korea midnight refetch shows empty, not yesterday emotion', async ({ page, context }) => {
     const account = makeTestAccount('tz_midnight')
     let afterKoreaMidnight = false
@@ -101,21 +102,28 @@ test.describe('today emotion refresh (mocked API)', () => {
       todayEmotionPublic: true,
       authorTodayEmotion: '기쁨',
     }))
+    await page.clock.install({ time: KOREA_EVE })
 
     await bootstrapSession(page, account)
     await page.goto('/mypage')
     await enableTodayEmotionPublic(page)
     await page.reload()
+    await expect(page.getByLabel(/오늘의 감정 기쁨/)).toBeVisible()
+
     const draft = '자정 갱신 중 초안 유지 검증'
     await page.locator('#diary-content').fill(draft)
 
-    await page.clock.install({ time: KOREA_EVE })
+    const refetch = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/diaries/today-emotion') && response.request().method() === 'GET',
+    )
     await page.clock.fastForward(60_000)
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await refetch
+
     await expect(page.locator('#diary-content')).toHaveValue(draft)
     await expect(page.getByText('저장하지 않은 내용이 사라집니다')).not.toBeVisible()
-    const emotion = await readHeroTodayEmotionText(page)
-    expect(emotion === '__loading__' || emotion?.includes('기쁨') || emotion?.includes('없음')).toBeTruthy()
+    await expect(page.locator('.mypage-profile-hero__emotion').getByLabel(/오늘의 감정 기쁨/)).toBeVisible()
   })
 
   test('stale today-emotion response does not overwrite a newer load', async ({ page, context }) => {
