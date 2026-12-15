@@ -32,6 +32,7 @@ import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.entity.UserProfileAvatarUpload;
 import com.kimbo.emotion_community_api.entity.UserProfileBackgroundUpload;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
+import com.kimbo.emotion_community_api.service.S3ObjectDeleteQueueService.ScheduledObjectPurge;
 import com.kimbo.emotion_community_api.support.WithdrawRateLimiter;
 import com.kimbo.emotion_community_api.support.WithdrawnAuthorContent;
 
@@ -110,9 +111,10 @@ public class UserWithdrawalService {
 
 		withdrawRateLimiter.resetFailures(userId);
 		String principalName = principal.getUsername();
-		List<String> s3Keys = new ArrayList<>();
+		List<String> immediateS3Keys = new ArrayList<>();
+		List<ScheduledObjectPurge> scheduledPurges = new ArrayList<>();
 
-		collectUserObjectKeys(user, s3Keys);
+		collectUserObjectKeys(user, immediateS3Keys);
 		diaryRepository.deleteByUser_Id(userId);
 		recommendRepository.deleteByUser_Id(userId);
 		notificationRepository.deleteByRecipient_Id(userId);
@@ -120,7 +122,7 @@ public class UserWithdrawalService {
 
 		List<CommunityPost> posts = postRepository.findByAuthor_IdOrderByCreatedAtDescIdDesc(userId);
 		for (CommunityPost post : posts) {
-			processWithdrawnAuthorPost(post, userId, s3Keys);
+			processWithdrawnAuthorPost(post, userId, immediateS3Keys);
 		}
 
 		List<CommunityPostComment> comments = commentRepository.findAllByAuthor_IdOrderByIdAsc(userId);
@@ -157,12 +159,13 @@ public class UserWithdrawalService {
 			}
 		}
 
-		collectPendingUploadKeys(userId, s3Keys);
+		collectPendingUploadPurges(userId, scheduledPurges);
 		deletePendingUploadRows(userId);
 
 		userRepository.delete(user);
 
-		s3ObjectDeleteQueueService.enqueueAllForDeleteAfterCommit(s3Keys);
+		s3ObjectDeleteQueueService.enqueueAllForDeleteAfterCommit(immediateS3Keys);
+		s3ObjectDeleteQueueService.enqueueScheduledPurgesAfterCommit(scheduledPurges);
 
 		var session = httpRequest.getSession(false);
 		applicationEventPublisher.publishEvent(new UserWithdrawnEvent(principalName, session));
@@ -202,15 +205,24 @@ public class UserWithdrawalService {
 		}
 	}
 
-	private void collectPendingUploadKeys(long userId, List<String> s3Keys) {
+	private void collectPendingUploadPurges(long userId, List<ScheduledObjectPurge> scheduledPurges) {
 		for (CommunityPostImageUpload upload : postImageUploadRepository.findByUser_Id(userId)) {
-			s3Keys.add(upload.getObjectKey());
+			if (!upload.isPending() || upload.getObjectKey() == null) {
+				continue;
+			}
+			scheduledPurges.add(new ScheduledObjectPurge(upload.getObjectKey(), upload.getObjectPurgeAfter()));
 		}
 		for (UserProfileAvatarUpload upload : avatarUploadRepository.findByUser_Id(userId)) {
-			s3Keys.add(upload.getObjectKey());
+			if (!upload.isPending() || upload.getObjectKey() == null) {
+				continue;
+			}
+			scheduledPurges.add(new ScheduledObjectPurge(upload.getObjectKey(), upload.getObjectPurgeAfter()));
 		}
 		for (UserProfileBackgroundUpload upload : backgroundUploadRepository.findByUser_Id(userId)) {
-			s3Keys.add(upload.getObjectKey());
+			if (!upload.isPending() || upload.getObjectKey() == null) {
+				continue;
+			}
+			scheduledPurges.add(new ScheduledObjectPurge(upload.getObjectKey(), upload.getObjectPurgeAfter()));
 		}
 	}
 

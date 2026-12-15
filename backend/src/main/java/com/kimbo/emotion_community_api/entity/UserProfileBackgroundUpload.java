@@ -39,6 +39,12 @@ public class UserProfileBackgroundUpload {
 	@Column(name = "attached_user_id")
 	private Long attachedUserId;
 
+	@Column(name = "upload_expires_at", nullable = false)
+	private Instant uploadExpiresAt;
+
+	@Column(name = "object_purge_after", nullable = false)
+	private Instant objectPurgeAfter;
+
 	protected UserProfileBackgroundUpload() {
 	}
 
@@ -46,11 +52,15 @@ public class UserProfileBackgroundUpload {
 			User user,
 			String objectKey,
 			String declaredContentType,
-			long declaredContentLength) {
+			long declaredContentLength,
+			Instant uploadExpiresAt,
+			Instant objectPurgeAfter) {
 		this.user = user;
 		this.objectKey = objectKey;
 		this.declaredContentType = declaredContentType;
 		this.declaredContentLength = declaredContentLength;
+		this.uploadExpiresAt = uploadExpiresAt;
+		this.objectPurgeAfter = objectPurgeAfter;
 	}
 
 	public Long getId() {
@@ -79,6 +89,18 @@ public class UserProfileBackgroundUpload {
 
 	public Long getAttachedUserId() {
 		return attachedUserId;
+	}
+
+	public Instant getUploadExpiresAt() {
+		return uploadExpiresAt;
+	}
+
+	public Instant getObjectPurgeAfter() {
+		return objectPurgeAfter;
+	}
+
+	public boolean isPending() {
+		return attachedUserId == null;
 	}
 
 	public void markAttached(long userId, String finalObjectKey, boolean replaceObjectKeyWithFinal) {

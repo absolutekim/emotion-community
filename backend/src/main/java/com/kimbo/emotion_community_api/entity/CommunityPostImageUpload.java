@@ -39,14 +39,28 @@ public class CommunityPostImageUpload {
 	@Column(name = "attached_post_id")
 	private Long attachedPostId;
 
+	@Column(name = "upload_expires_at", nullable = false)
+	private Instant uploadExpiresAt;
+
+	@Column(name = "object_purge_after", nullable = false)
+	private Instant objectPurgeAfter;
+
 	protected CommunityPostImageUpload() {
 	}
 
-	public CommunityPostImageUpload(User user, String objectKey, String declaredContentType, long declaredContentLength) {
+	public CommunityPostImageUpload(
+			User user,
+			String objectKey,
+			String declaredContentType,
+			long declaredContentLength,
+			Instant uploadExpiresAt,
+			Instant objectPurgeAfter) {
 		this.user = user;
 		this.objectKey = objectKey;
 		this.declaredContentType = declaredContentType;
 		this.declaredContentLength = declaredContentLength;
+		this.uploadExpiresAt = uploadExpiresAt;
+		this.objectPurgeAfter = objectPurgeAfter;
 	}
 
 	public Long getId() {
@@ -75,6 +89,14 @@ public class CommunityPostImageUpload {
 
 	public Long getAttachedPostId() {
 		return attachedPostId;
+	}
+
+	public Instant getUploadExpiresAt() {
+		return uploadExpiresAt;
+	}
+
+	public Instant getObjectPurgeAfter() {
+		return objectPurgeAfter;
 	}
 
 	public boolean isPending() {

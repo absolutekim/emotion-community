@@ -200,11 +200,8 @@ class UserProfileAvatarTest {
 	@Test
 	void abandonRemovesPendingUpload() {
 		long uploadId = createMockedUpload(userA.getId(), "image/png", 100);
-		when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
-				.thenReturn(software.amazon.awssdk.services.s3.model.DeleteObjectResponse.builder().build());
 
 		userProfileAvatarService.abandonUpload(userA.getId(), uploadId);
-		verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
 		assertThat(uploadRepository.findById(uploadId)).isEmpty();
 	}
 

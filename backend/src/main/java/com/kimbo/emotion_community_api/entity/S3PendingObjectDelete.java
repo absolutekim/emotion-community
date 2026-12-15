@@ -29,11 +29,19 @@ public class S3PendingObjectDelete {
 	@Column(name = "last_error", length = 512)
 	private String lastError;
 
+	@Column(name = "next_attempt_at", nullable = false)
+	private Instant nextAttemptAt = Instant.now();
+
 	protected S3PendingObjectDelete() {
 	}
 
 	public S3PendingObjectDelete(String objectKey) {
 		this.objectKey = objectKey;
+	}
+
+	public S3PendingObjectDelete(String objectKey, Instant nextAttemptAt) {
+		this.objectKey = objectKey;
+		this.nextAttemptAt = nextAttemptAt == null ? Instant.now() : nextAttemptAt;
 	}
 
 	public Long getId() {
@@ -52,8 +60,17 @@ public class S3PendingObjectDelete {
 		return lastError;
 	}
 
-	public void recordFailedAttempt(String message) {
+	public Instant getNextAttemptAt() {
+		return nextAttemptAt;
+	}
+
+	public void recordFailedAttempt(String message, Instant nextAttemptAt) {
 		this.attemptCount += 1;
 		this.lastError = message == null ? null : message.substring(0, Math.min(message.length(), 512));
+		this.nextAttemptAt = nextAttemptAt;
+	}
+
+	public void scheduleNextAttempt(Instant when) {
+		this.nextAttemptAt = when == null ? Instant.now() : when;
 	}
 }
