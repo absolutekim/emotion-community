@@ -20,9 +20,12 @@ public class CommunityPost {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "user_id", nullable = false)
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id")
 	private User author;
+
+	@Column(name = "author_withdrawn", nullable = false)
+	private boolean authorWithdrawn = false;
 
 	@Column(nullable = false, length = 200)
 	private String title;
@@ -76,5 +79,17 @@ public class CommunityPost {
 
 	public void setImageObjectKey(String imageObjectKey) {
 		this.imageObjectKey = imageObjectKey;
+	}
+
+	public boolean isAuthorWithdrawn() {
+		return authorWithdrawn;
+	}
+
+	public void markAuthorWithdrawn(String title, String body) {
+		this.authorWithdrawn = true;
+		this.author = null;
+		this.title = title;
+		this.body = body;
+		this.imageObjectKey = null;
 	}
 }

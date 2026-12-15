@@ -27,8 +27,10 @@ public class CommunityPostRecommendService {
 
 	@Transactional
 	public void recommend(long userId, long postId) {
-		if (!communityPostRepository.existsById(postId)) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		var post = communityPostRepository.findById(postId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (post.isAuthorWithdrawn()) {
+			throw new ResponseStatusException(HttpStatus.GONE, "삭제된 게시글입니다.");
 		}
 		if (communityPostRecommendRepository.existsByPost_IdAndUser_Id(postId, userId)) {
 			return;
@@ -41,8 +43,10 @@ public class CommunityPostRecommendService {
 
 	@Transactional
 	public void cancelRecommend(long userId, long postId) {
-		if (!communityPostRepository.existsById(postId)) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		var post = communityPostRepository.findById(postId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (post.isAuthorWithdrawn()) {
+			throw new ResponseStatusException(HttpStatus.GONE, "삭제된 게시글입니다.");
 		}
 		communityPostRecommendRepository.deleteByPost_IdAndUser_Id(postId, userId);
 	}

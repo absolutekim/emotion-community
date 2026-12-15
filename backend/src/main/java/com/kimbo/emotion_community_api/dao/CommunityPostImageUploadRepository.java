@@ -18,4 +18,8 @@ public interface CommunityPostImageUploadRepository extends JpaRepository<Commun
 	Optional<CommunityPostImageUpload> findByObjectKey(String objectKey);
 
 	List<CommunityPostImageUpload> findByAttachedPostIdIsNullAndObjectKeyContaining(String objectKeyFragment);
+
+	List<CommunityPostImageUpload> findByUser_Id(long userId);
+
+	void deleteByUser_Id(long userId);
 }

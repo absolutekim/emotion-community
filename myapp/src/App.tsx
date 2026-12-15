@@ -14,6 +14,7 @@ import {
   applyPasswordChangeSuccessActions,
   PASSWORD_CHANGED_TOAST_MESSAGE,
 } from './appPasswordChangeSuccess.ts'
+import { applyWithdrawSuccessActions, WITHDRAW_SUCCESS_TOAST_MESSAGE } from './appWithdrawSuccess.ts'
 import { discardAllAuthComposeDrafts } from './authComposerDraftStore.ts'
 import AuthSection, { type AuthSessionKind } from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
@@ -91,6 +92,22 @@ function AppShell() {
     authRetryRef.current()
   }, [])
 
+  const handleWithdrawSuccess = useCallback(() => {
+    applyWithdrawSuccessActions({
+      clearDiary: () => clearDiaryRef.current?.(),
+      setAuthUser: () => setAuthUser(null),
+      navigateHome: () => navigate('/', { replace: true }),
+      showWithdrawSuccessToast: () => setAppToastMessage(WITHDRAW_SUCCESS_TOAST_MESSAGE),
+    })
+  }, [navigate])
+
+  const handleAccountWithdrawnRemotely = useCallback(() => {
+    discardAllAuthComposeDrafts()
+    clearDiaryRef.current?.()
+    setAuthUser(null)
+    authRetryRef.current()
+  }, [])
+
   const handleProtectedAuthLost = useCallback(() => {
     handleProtectedApiUnauthorized(401)
   }, [])
@@ -145,8 +162,11 @@ function AppShell() {
       onPasswordChangedRemotely: () => {
         handlePasswordChangedRemotely()
       },
+      onAccountWithdrawnRemotely: () => {
+        handleAccountWithdrawnRemotely()
+      },
     })
-  }, [handlePasswordChangedRemotely])
+  }, [handlePasswordChangedRemotely, handleAccountWithdrawnRemotely])
 
   useEffect(() => {
     const requestSilentRefresh = () => {
@@ -251,6 +271,7 @@ function AppShell() {
                 onAuthUserChange={handleAuthChange}
                 onProtectedAuthLost={handleProtectedAuthLost}
                 onPasswordChangeSuccess={handlePasswordChangeSuccess}
+                onWithdrawSuccess={handleWithdrawSuccess}
                 registerClear={(fn) => {
                   clearDiaryRef.current = fn
                 }}

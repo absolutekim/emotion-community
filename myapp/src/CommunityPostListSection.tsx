@@ -475,7 +475,10 @@ export default function CommunityPostListSection({
   }
 
   const isOwnComment = (comment: CommunityPostCommentResponse) =>
-    !comment.deleted && authUser !== null && comment.authorUserId === authUser.id
+    !comment.deleted &&
+    !comment.authorWithdrawn &&
+    authUser !== null &&
+    comment.authorUserId === authUser.id
 
   function renderCommentNode(postId: number, node: CommentTreeNode, depth: number): ReactNode {
     const comment = node
@@ -660,7 +663,7 @@ export default function CommunityPostListSection({
   }
 
   const isOwnPost = (post: CommunityPostResponse) =>
-    authUser !== null && post.authorUserId === authUser.id
+    authUser !== null && !post.authorWithdrawn && post.authorUserId === authUser.id
 
   async function handleRecommendToggle(post: CommunityPostResponse) {
     if (recommendingPostId !== null) return

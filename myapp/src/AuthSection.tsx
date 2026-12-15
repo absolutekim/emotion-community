@@ -10,6 +10,7 @@ import {
 } from './authComposerDraftStore.ts'
 import {
   bumpAuthSessionEpoch,
+  getAuthSessionEpoch,
   markAuthSessionEnded,
   markAuthSessionEstablished,
   notifyAuthSessionChangedExternally,
@@ -83,6 +84,7 @@ export default function AuthSection({
         return
       }
       refreshInFlightRef.current = true
+      const epochAtStart = getAuthSessionEpoch()
 
       const wasAuthenticated =
         sessionKindRef.current === 'authenticated' || authUserRef.current !== null
@@ -93,6 +95,10 @@ export default function AuthSection({
 
       const result = await fetchMe()
       refreshInFlightRef.current = false
+
+      if (epochAtStart !== getAuthSessionEpoch()) {
+        return
+      }
 
       if (result.status === 'authenticated') {
         markAuthSessionEstablished()
@@ -158,6 +164,14 @@ export default function AuthSection({
         setPassword('')
         onAuthChange(null)
       },
+      onAccountWithdrawnRemotely: () => {
+        setSession({ kind: 'unauthenticated' })
+        setFormView('login')
+        setFormNotice(null)
+        setFormError(null)
+        setPassword('')
+        onAuthChange(null)
+      },
     })
   }, [refreshSession, onAuthChange])
 
@@ -185,7 +199,15 @@ export default function AuthSection({
   }, [session, onAuthChange, onAuthReadyChange])
 
   useEffect(() => {
-    if (authUser === null) return
+    if (authUser === null) {
+      setSession((prev) => {
+        if (prev.kind === 'authenticated') {
+          return { kind: 'unauthenticated' }
+        }
+        return prev
+      })
+      return
+    }
     setSession((prev) => {
       if (prev.kind !== 'authenticated' || prev.user.id !== authUser.id) {
         return prev

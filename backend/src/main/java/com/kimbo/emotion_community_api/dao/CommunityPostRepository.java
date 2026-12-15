@@ -18,7 +18,7 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 	@Query("""
 			SELECT p
 			FROM CommunityPost p
-			JOIN FETCH p.author
+			LEFT JOIN FETCH p.author
 			ORDER BY p.createdAt DESC, p.id DESC
 			""")
 	List<CommunityPost> findAllWithAuthorByOrderByCreatedAtDescIdDesc();
@@ -26,7 +26,7 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 	@Query("""
 			SELECT p
 			FROM CommunityPost p
-			JOIN FETCH p.author
+			LEFT JOIN FETCH p.author
 			ORDER BY p.createdAt DESC, p.id DESC
 			""")
 	List<CommunityPost> findAllWithAuthorByOrderByCreatedAtDescIdDesc(Pageable pageable);
@@ -34,7 +34,7 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 	@Query("""
 			SELECT p
 			FROM CommunityPost p
-			JOIN FETCH p.author
+			LEFT JOIN FETCH p.author
 			WHERE p.createdAt < :cursorCreatedAt
 			OR (p.createdAt = :cursorCreatedAt AND p.id < :cursorId)
 			ORDER BY p.createdAt DESC, p.id DESC
@@ -47,7 +47,7 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 	@Query("""
 			SELECT p
 			FROM CommunityPost p
-			JOIN FETCH p.author
+			LEFT JOIN FETCH p.author
 			WHERE p.createdAt > :cursorCreatedAt
 			OR (p.createdAt = :cursorCreatedAt AND p.id > :cursorId)
 			ORDER BY p.createdAt DESC, p.id DESC
@@ -60,7 +60,7 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 	@Query("""
 			SELECT p
 			FROM CommunityPost p
-			JOIN FETCH p.author
+			LEFT JOIN FETCH p.author
 			WHERE p.createdAt < :anchorCreatedAt
 			OR (p.createdAt = :anchorCreatedAt AND p.id <= :anchorId)
 			ORDER BY p.createdAt DESC, p.id DESC
@@ -79,7 +79,7 @@ public interface CommunityPostRepository extends JpaRepository<CommunityPost, Lo
 	@Query("""
 			SELECT p
 			FROM CommunityPost p
-			JOIN FETCH p.author
+			LEFT JOIN FETCH p.author
 			WHERE p.id = :id
 			""")
 	Optional<CommunityPost> findByIdWithAuthor(@Param("id") long id);

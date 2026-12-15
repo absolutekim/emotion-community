@@ -28,6 +28,7 @@ function renderDiary(authUser: UserResponse | null) {
       onAuthUserChange={onAuthUserChange}
       onProtectedAuthLost={vi.fn()}
       onPasswordChangeSuccess={vi.fn()}
+      onWithdrawSuccess={vi.fn()}
       registerClear={(fn) => {
         registerClear(fn)
       }}
@@ -69,6 +70,7 @@ describe('DiaryPage auth boundary (rendered)', () => {
         onAuthUserChange={vi.fn()}
         onProtectedAuthLost={vi.fn()}
       onPasswordChangeSuccess={vi.fn()}
+      onWithdrawSuccess={vi.fn()}
         registerClear={() => {}}
         registerStashDraft={() => {}}
       />,
@@ -100,6 +102,7 @@ describe('DiaryPage auth boundary (rendered)', () => {
         onAuthUserChange={vi.fn()}
         onProtectedAuthLost={vi.fn()}
       onPasswordChangeSuccess={vi.fn()}
+      onWithdrawSuccess={vi.fn()}
         registerClear={() => {}}
         registerStashDraft={() => {}}
       />,

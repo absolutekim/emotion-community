@@ -11,6 +11,15 @@ import org.springframework.web.server.ResponseStatusException;
 @RestControllerAdvice
 public class EmotionExceptionHandler {
 
+	@ExceptionHandler(WithdrawRateLimitedException.class)
+	public ResponseEntity<MapBody> handleWithdrawRateLimit(WithdrawRateLimitedException ex) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.add(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.headers(headers)
+				.body(new MapBody("회원 탈퇴 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."));
+	}
+
 	@ExceptionHandler(PasswordChangeRateLimitedException.class)
 	public ResponseEntity<MapBody> handlePasswordChangeRateLimit(PasswordChangeRateLimitedException ex) {
 		HttpHeaders headers = new HttpHeaders();

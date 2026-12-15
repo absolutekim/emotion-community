@@ -15,6 +15,9 @@ public interface CommunityPostRecommendRepository extends JpaRepository<Communit
 
 	void deleteByPost_IdAndUser_Id(long postId, long userId);
 
+	@Modifying
+	void deleteByUser_Id(long userId);
+
 	boolean existsByPost_IdAndUser_Id(long postId, long userId);
 
 	@Modifying

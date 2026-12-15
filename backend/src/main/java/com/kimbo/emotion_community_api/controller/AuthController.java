@@ -19,8 +19,10 @@ import com.kimbo.emotion_community_api.dto.SignupRequest;
 import com.kimbo.emotion_community_api.dto.UpdateNicknameRequest;
 import com.kimbo.emotion_community_api.dto.UpdateTodayEmotionPublicRequest;
 import com.kimbo.emotion_community_api.dto.UserResponse;
+import com.kimbo.emotion_community_api.dto.WithdrawRequest;
 import com.kimbo.emotion_community_api.security.CsrfGuard;
 import com.kimbo.emotion_community_api.service.AuthService;
+import com.kimbo.emotion_community_api.service.UserWithdrawalService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,10 +33,12 @@ import jakarta.validation.Valid;
 public class AuthController {
 
 	private final AuthService authService;
+	private final UserWithdrawalService userWithdrawalService;
 	private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-	public AuthController(AuthService authService) {
+	public AuthController(AuthService authService, UserWithdrawalService userWithdrawalService) {
 		this.authService = authService;
+		this.userWithdrawalService = userWithdrawalService;
 	}
 
 	@GetMapping("/csrf")
@@ -88,6 +92,15 @@ public class AuthController {
 			HttpServletRequest httpRequest) {
 		CsrfGuard.requireMatchingHeader(httpRequest);
 		return authService.updateTodayEmotionPublic(request);
+	}
+
+	@PostMapping("/withdraw")
+	public ResponseEntity<Void> withdraw(
+			@RequestBody WithdrawRequest request,
+			HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		userWithdrawalService.withdraw(request, httpRequest);
+		return ResponseEntity.noContent().build();
 	}
 
 	@PostMapping("/logout")

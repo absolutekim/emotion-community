@@ -73,6 +73,7 @@ public class SecurityConfig {
 								"/api/auth/me",
 								"/api/auth/logout",
 								"/api/auth/password",
+								"/api/auth/withdraw",
 								"/api/auth/nickname",
 								"/api/auth/today-emotion-public",
 								"/api/auth/profile/**")

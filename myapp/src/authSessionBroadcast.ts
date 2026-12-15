@@ -9,10 +9,15 @@ export type AuthSessionBroadcastPayload =
       type: 'password-changed'
       sourceTabId: string
     }
+  | {
+      type: 'account-withdrawn'
+      sourceTabId: string
+    }
 
 export type AuthSessionBroadcastApi = {
   postAuthSync: () => void
   postPasswordChanged: () => void
+  postAccountWithdrawn: () => void
   dispose: () => void
 }
 
@@ -26,6 +31,7 @@ function createTabId(): string {
 export function createAuthSessionBroadcast(handlers: {
   onAuthSyncFromOtherTab: () => void
   onPasswordChangedFromOtherTab: () => void
+  onAccountWithdrawnFromOtherTab: () => void
 }): AuthSessionBroadcastApi {
   const tabId = createTabId()
   let handlingRemoteSync = false
@@ -44,6 +50,8 @@ export function createAuthSessionBroadcast(handlers: {
         handlers.onAuthSyncFromOtherTab()
       } else if (data.type === 'password-changed') {
         handlers.onPasswordChangedFromOtherTab()
+      } else if (data.type === 'account-withdrawn') {
+        handlers.onAccountWithdrawnFromOtherTab()
       }
     } finally {
       handlingRemoteSync = false
@@ -67,6 +75,13 @@ export function createAuthSessionBroadcast(handlers: {
         return
       }
       const payload: AuthSessionBroadcastPayload = { type: 'password-changed', sourceTabId: tabId }
+      channel.postMessage(payload)
+    },
+    postAccountWithdrawn() {
+      if (handlingRemoteSync || !channel) {
+        return
+      }
+      const payload: AuthSessionBroadcastPayload = { type: 'account-withdrawn', sourceTabId: tabId }
       channel.postMessage(payload)
     },
     dispose() {
