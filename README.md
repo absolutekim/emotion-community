@@ -13,7 +13,7 @@
 
 ## 실행 방법
 
-**한 번에 띄우기 (권장):** [docker/README.md](docker/README.md) — 브라우저는 `http://localhost:9080` 하나로 접속하고, `/api`는 컨테이너 내부에서 Spring으로 전달됩니다.
+**한 번에 띄우기 (권장):** [docker/README.md](docker/README.md) — 브라우저는 `http://localhost:9080` 하나로 접속하고, `/api`는 컨테이너 내부에서 Spring으로 전달됩니다. 새 환경·배포 전 점검은 [docker/deployment-prep.md](docker/deployment-prep.md).
 
 **개발용 (터미널 4개):** MySQL → Python 추론(`ai/`, `:8000`) → Spring Boot(`backend/`, `:8080`) → React(`myapp/`, `:5173`, `/api`는 Vite가 8080으로 프록시).  
 `DB_PASSWORD` 등 환경 변수와 Flyway 마이그레이션, 선택 기능(S3·Redis)은 [docker/README.md](docker/README.md)와 아래 **선택 기능**을 참고하세요.
