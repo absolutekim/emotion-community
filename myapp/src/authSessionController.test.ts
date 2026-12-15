@@ -19,14 +19,22 @@ describe('authSessionController', () => {
 
   it('does not report unauthorized before an established session', () => {
     const expired = vi.fn()
-    subscribeAuthSessionController({ onSessionExpired: expired, onAuthSyncSilent: vi.fn() })
+    subscribeAuthSessionController({
+      onSessionExpired: expired,
+      onAuthSyncSilent: vi.fn(),
+      onPasswordChangedRemotely: vi.fn(),
+    })
     expect(reportProtectedApiUnauthorized()).toBe(false)
     expect(expired).not.toHaveBeenCalled()
   })
 
   it('deduplicates concurrent protected 401 handling', () => {
     const expired = vi.fn()
-    subscribeAuthSessionController({ onSessionExpired: expired, onAuthSyncSilent: vi.fn() })
+    subscribeAuthSessionController({
+      onSessionExpired: expired,
+      onAuthSyncSilent: vi.fn(),
+      onPasswordChangedRemotely: vi.fn(),
+    })
     markAuthSessionEstablished()
   const epochBefore = getAuthSessionEpoch()
 

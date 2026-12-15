@@ -24,6 +24,7 @@ type DiaryPageProps = {
   authUser: UserResponse | null
   onAuthUserChange: (user: UserResponse) => void
   onProtectedAuthLost: () => void
+  onPasswordChangeSuccess: () => void
   registerClear: (fn: () => void) => void
   registerStashDraft: (fn: () => void) => void
 }
@@ -50,6 +51,7 @@ export default function DiaryPage({
   authUser,
   onAuthUserChange,
   onProtectedAuthLost,
+  onPasswordChangeSuccess,
   registerClear,
   registerStashDraft,
 }: DiaryPageProps) {
@@ -330,6 +332,7 @@ export default function DiaryPage({
           authUser={authUser}
           onAuthUserChange={onAuthUserChange}
           onProtectedAuthLost={onProtectedAuthLost}
+          onPasswordChangeSuccess={onPasswordChangeSuccess}
           todayEmotionRefreshToken={calendarRefresh}
         />
       )}

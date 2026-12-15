@@ -150,8 +150,16 @@ export default function AuthSection({
       onAuthSyncSilent: () => {
         void refreshSession({ initial: false, fromBroadcast: true })
       },
+      onPasswordChangedRemotely: () => {
+        setSession({ kind: 'unauthenticated' })
+        setFormView('login')
+        setFormNotice(null)
+        setFormError(null)
+        setPassword('')
+        onAuthChange(null)
+      },
     })
-  }, [refreshSession])
+  }, [refreshSession, onAuthChange])
 
   useEffect(() => {
     onSessionKindChange?.(session.kind)

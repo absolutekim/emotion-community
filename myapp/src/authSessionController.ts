@@ -8,6 +8,7 @@ export const SESSION_EXPIRED_LOGIN_NOTICE = SESSION_EXPIRED_TOAST_MESSAGE
 export type AuthSessionControllerListener = {
   onSessionExpired: () => void
   onAuthSyncSilent: () => void
+  onPasswordChangedRemotely: () => void
 }
 
 let establishedSession = false
@@ -26,6 +27,12 @@ function emitSessionExpired(): void {
 function emitAuthSyncSilent(): void {
   for (const listener of listeners) {
     listener.onAuthSyncSilent()
+  }
+}
+
+function emitPasswordChangedRemotely(): void {
+  for (const listener of listeners) {
+    listener.onPasswordChangedRemotely()
   }
 }
 
@@ -62,8 +69,9 @@ export function subscribeAuthSessionController(listener: AuthSessionControllerLi
 
 export function initAuthSessionBroadcast(): () => void {
   broadcastApi?.dispose()
-  broadcastApi = createAuthSessionBroadcast(() => {
-    emitAuthSyncSilent()
+  broadcastApi = createAuthSessionBroadcast({
+    onAuthSyncFromOtherTab: () => emitAuthSyncSilent(),
+    onPasswordChangedFromOtherTab: () => emitPasswordChangedRemotely(),
   })
   return () => {
     broadcastApi?.dispose()
@@ -73,6 +81,10 @@ export function initAuthSessionBroadcast(): () => void {
 
 export function notifyAuthSessionChangedExternally(): void {
   broadcastApi?.postAuthSync()
+}
+
+export function notifyPasswordChangedExternally(): void {
+  broadcastApi?.postPasswordChanged()
 }
 
 /**

@@ -1,12 +1,18 @@
 const CHANNEL_NAME = 'ec-auth-session-sync'
 
-export type AuthSessionBroadcastPayload = {
-  type: 'auth-sync'
-  sourceTabId: string
-}
+export type AuthSessionBroadcastPayload =
+  | {
+      type: 'auth-sync'
+      sourceTabId: string
+    }
+  | {
+      type: 'password-changed'
+      sourceTabId: string
+    }
 
 export type AuthSessionBroadcastApi = {
   postAuthSync: () => void
+  postPasswordChanged: () => void
   dispose: () => void
 }
 
@@ -17,9 +23,10 @@ function createTabId(): string {
   return `tab_${Date.now()}_${Math.random().toString(36).slice(2)}`
 }
 
-export function createAuthSessionBroadcast(
-  onAuthSyncFromOtherTab: () => void,
-): AuthSessionBroadcastApi {
+export function createAuthSessionBroadcast(handlers: {
+  onAuthSyncFromOtherTab: () => void
+  onPasswordChangedFromOtherTab: () => void
+}): AuthSessionBroadcastApi {
   const tabId = createTabId()
   let handlingRemoteSync = false
 
@@ -28,12 +35,16 @@ export function createAuthSessionBroadcast(
 
   const onMessage = (event: MessageEvent<AuthSessionBroadcastPayload>) => {
     const data = event.data
-    if (!data || data.type !== 'auth-sync' || data.sourceTabId === tabId) {
+    if (!data || data.sourceTabId === tabId) {
       return
     }
     handlingRemoteSync = true
     try {
-      onAuthSyncFromOtherTab()
+      if (data.type === 'auth-sync') {
+        handlers.onAuthSyncFromOtherTab()
+      } else if (data.type === 'password-changed') {
+        handlers.onPasswordChangedFromOtherTab()
+      }
     } finally {
       handlingRemoteSync = false
     }
@@ -49,6 +60,13 @@ export function createAuthSessionBroadcast(
         return
       }
       const payload: AuthSessionBroadcastPayload = { type: 'auth-sync', sourceTabId: tabId }
+      channel.postMessage(payload)
+    },
+    postPasswordChanged() {
+      if (handlingRemoteSync || !channel) {
+        return
+      }
+      const payload: AuthSessionBroadcastPayload = { type: 'password-changed', sourceTabId: tabId }
       channel.postMessage(payload)
     },
     dispose() {

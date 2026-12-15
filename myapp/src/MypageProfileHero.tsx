@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { UserResponse } from './api/auth.ts'
 import { AuthorTodayEmotionLine } from './authorTodayEmotionDisplay.tsx'
+import AccountSettingsPanel from './AccountSettingsPanel.tsx'
 import ProfileEditPanel from './ProfileEditPanel.tsx'
 import { fetchSelfTodayEmotionForDisplay } from './selfTodayEmotion.ts'
 
@@ -8,6 +9,7 @@ type MypageProfileHeroProps = {
   authUser: UserResponse
   onAuthUserChange: (user: UserResponse) => void
   onProtectedAuthLost: () => void
+  onPasswordChangeSuccess: () => void
   /** Bump when diary list / calendar changes so today's emotion refreshes. */
   todayEmotionRefreshToken?: number
 }
@@ -21,13 +23,16 @@ export default function MypageProfileHero({
   authUser,
   onAuthUserChange,
   onProtectedAuthLost,
+  onPasswordChangeSuccess,
   todayEmotionRefreshToken = 0,
 }: MypageProfileHeroProps) {
   const [editOpen, setEditOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [selfTodayEmotion, setSelfTodayEmotion] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     setEditOpen(false)
+    setAccountOpen(false)
   }, [authUser.id])
 
   useEffect(() => {
@@ -84,15 +89,30 @@ export default function MypageProfileHero({
           <div className="mypage-profile-hero__emotion">
             <AuthorTodayEmotionLine authorTodayEmotion={selfTodayEmotion} />
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn--compact mypage-profile-hero__edit"
-            onClick={() => setEditOpen(true)}
-          >
-            프로필 편집
-          </button>
+          <div className="mypage-profile-hero__actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn--compact"
+              onClick={() => setEditOpen(true)}
+            >
+              프로필 편집
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn--compact"
+              onClick={() => setAccountOpen(true)}
+            >
+              계정 설정
+            </button>
+          </div>
         </div>
       </section>
+      <AccountSettingsPanel
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        onPasswordChangeSuccess={onPasswordChangeSuccess}
+        onProtectedAuthLost={onProtectedAuthLost}
+      />
       <ProfileEditPanel
         open={editOpen}
         onClose={() => setEditOpen(false)}

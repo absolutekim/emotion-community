@@ -1,5 +1,6 @@
 package com.kimbo.emotion_community_api.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -9,16 +10,22 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.kimbo.emotion_community_api.dao.UserRepository;
+import com.kimbo.emotion_community_api.dto.ChangePasswordRequest;
 import com.kimbo.emotion_community_api.dto.LoginRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
 import com.kimbo.emotion_community_api.dto.UpdateNicknameRequest;
 import com.kimbo.emotion_community_api.dto.UpdateTodayEmotionPublicRequest;
 import com.kimbo.emotion_community_api.dto.UserResponse;
+import com.kimbo.emotion_community_api.security.CredentialsVersionSessionAttributes;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+import com.kimbo.emotion_community_api.support.PasswordChangeRateLimiter;
+import com.kimbo.emotion_community_api.support.PasswordPolicy;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.exception.DuplicateLoginIdException;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
@@ -35,6 +42,8 @@ public class AuthService {
 	private final SecurityContextRepository securityContextRepository;
 	private final UserProfileAvatarDisplayService userProfileAvatarDisplayService;
 	private final UserProfileBackgroundDisplayService userProfileBackgroundDisplayService;
+	private final PasswordChangeRateLimiter passwordChangeRateLimiter;
+	private final ApplicationEventPublisher applicationEventPublisher;
 
 	public AuthService(
 			UserRepository userRepository,
@@ -42,13 +51,17 @@ public class AuthService {
 			AuthenticationManager authenticationManager,
 			SecurityContextRepository securityContextRepository,
 			UserProfileAvatarDisplayService userProfileAvatarDisplayService,
-			UserProfileBackgroundDisplayService userProfileBackgroundDisplayService) {
+			UserProfileBackgroundDisplayService userProfileBackgroundDisplayService,
+			PasswordChangeRateLimiter passwordChangeRateLimiter,
+			ApplicationEventPublisher applicationEventPublisher) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
 		this.userProfileAvatarDisplayService = userProfileAvatarDisplayService;
 		this.userProfileBackgroundDisplayService = userProfileBackgroundDisplayService;
+		this.passwordChangeRateLimiter = passwordChangeRateLimiter;
+		this.applicationEventPublisher = applicationEventPublisher;
 	}
 
 	@Transactional
@@ -58,6 +71,7 @@ public class AuthService {
 			throw new DuplicateLoginIdException();
 		}
 
+		PasswordPolicy.validateNewPassword(request.password());
 		String nickname = NicknamePolicy.normalizeAndValidate(request.nickname());
 		User user = new User(loginId, passwordEncoder.encode(request.password()));
 		user.setNickname(nickname);
@@ -84,7 +98,8 @@ public class AuthService {
 			httpRequest.changeSessionId();
 
 			AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
-			User user = principal.getUser();
+			User user = userRepository.findById(principal.getUser().getId()).orElseThrow();
+			bindCredentialsVersionToSession(httpRequest, user.getCredentialsVersion());
 			return toUserResponse(user);
 		}
 		catch (BadCredentialsException ex) {
@@ -116,6 +131,56 @@ public class AuthService {
 	}
 
 	@Transactional
+	public void changePassword(ChangePasswordRequest request, HttpServletRequest httpRequest) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !(authentication.getPrincipal() instanceof AppUserDetails principal)) {
+			throw new BadCredentialsException("Not authenticated");
+		}
+		long userId = principal.getUser().getId();
+		passwordChangeRateLimiter.assertAllowed(userId);
+
+		if (request.newPassword() == null || request.confirmPassword() == null
+				|| request.currentPassword() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호를 입력해 주세요.");
+		}
+		if (!request.newPassword().equals(request.confirmPassword())) {
+			passwordChangeRateLimiter.recordFailure(userId);
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "새 비밀번호가 일치하지 않습니다.");
+		}
+		try {
+			PasswordPolicy.validateNewPassword(request.newPassword());
+		}
+		catch (ResponseStatusException ex) {
+			passwordChangeRateLimiter.recordFailure(userId);
+			throw ex;
+		}
+		if (request.currentPassword().equals(request.newPassword())) {
+			passwordChangeRateLimiter.recordFailure(userId);
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "새 비밀번호는 현재 비밀번호와 다르게 설정해 주세요.");
+		}
+
+		User user = userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BadCredentialsException("Not authenticated"));
+
+		if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+			passwordChangeRateLimiter.recordFailure(userId);
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다.");
+		}
+
+		user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+		user.bumpCredentialsVersion();
+		userRepository.saveAndFlush(user);
+
+		passwordChangeRateLimiter.resetFailures(userId);
+
+		var session = httpRequest.getSession(false);
+		String principalName = principal.getUsername();
+		applicationEventPublisher.publishEvent(new PasswordChangedEvent(principalName, session));
+		SecurityContextHolder.clearContext();
+	}
+
+	@Transactional
 	public UserResponse updateTodayEmotionPublic(UpdateTodayEmotionPublicRequest request) {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication == null || !authentication.isAuthenticated()
@@ -126,6 +191,12 @@ public class AuthService {
 				.orElseThrow(() -> new BadCredentialsException("Not authenticated"));
 		user.setTodayEmotionPublic(request.enabled());
 		return toUserResponse(user);
+	}
+
+	private void bindCredentialsVersionToSession(HttpServletRequest httpRequest, long credentialsVersion) {
+		httpRequest.getSession(true).setAttribute(
+				CredentialsVersionSessionAttributes.CREDENTIALS_VERSION,
+				credentialsVersion);
 	}
 
 	private UserResponse toUserResponse(User user) {
