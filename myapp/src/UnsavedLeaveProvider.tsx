@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useBeforeUnload, useBlocker, type BlockerFunction } from 'react-router-dom'
 import UnsavedLeaveDialog from './UnsavedLeaveDialog.tsx'
 import { isUnsavedLeaveBypassed, withUnsavedLeaveBypass } from './unsavedLeaveBypass.ts'
@@ -167,10 +169,19 @@ export function UnsavedLeaveProvider({ children }: { children: ReactNode }) {
     [requestLeave, register, unregister],
   )
 
+  const [dialogPortalTarget, setDialogPortalTarget] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    setDialogPortalTarget(document.querySelector<HTMLElement>('.app-shell'))
+  }, [])
+
+  const leaveDialog = (
+    <UnsavedLeaveDialog open={dialogOpen} onStay={handleStay} onLeave={handleLeave} />
+  )
+
   return (
     <UnsavedLeaveContext.Provider value={value}>
       {children}
-      <UnsavedLeaveDialog open={dialogOpen} onStay={handleStay} onLeave={handleLeave} />
+      {dialogPortalTarget ? createPortal(leaveDialog, dialogPortalTarget) : leaveDialog}
     </UnsavedLeaveContext.Provider>
   )
 }

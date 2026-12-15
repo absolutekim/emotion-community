@@ -35,6 +35,41 @@ test.describe('unsaved leave guard', () => {
     await expect(page.getByRole('heading', { name: '커뮤니티' })).toBeVisible()
   })
 
+  test('leave dialog inherits theme tokens with opaque panel (day and night)', async ({
+    page,
+  }) => {
+    const account = makeTestAccount('leave_opaque')
+    await bootstrapSession(page, account)
+    await navigateInApp(page, '/mypage')
+    const draft = '불투명 패널 검증 본문'
+    await page.locator('#diary-content').fill(draft)
+
+    const expectOpaquePanelThenStay = async () => {
+      await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '커뮤니티' }).click()
+      await expect(page.getByText('저장하지 않은 내용이 사라집니다')).toBeVisible()
+      const panel = await page.locator('dialog.unsaved-leave-dialog').evaluate((el) => {
+        const shell = document.querySelector('.app-shell')
+        const surface = shell
+          ? getComputedStyle(shell).getPropertyValue('--ec-surface').trim()
+          : ''
+        return { surface, dialogBg: getComputedStyle(el).backgroundColor }
+      })
+      expect(panel.surface).not.toBe('')
+      expect(panel.dialogBg).not.toBe('rgba(0, 0, 0, 0)')
+      await page.getByRole('button', { name: '계속 작성하기' }).click()
+      await expect(page.locator('#diary-content')).toHaveValue(draft)
+    }
+
+    await expectOpaquePanelThenStay()
+    await page.getByRole('button', { name: '밤 테마로 전환' }).click()
+    await expectOpaquePanelThenStay()
+    await page.getByRole('button', { name: '낮 테마로 전환' }).click()
+
+    await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '커뮤니티' }).click()
+    await page.getByRole('button', { name: '나가기' }).click()
+    await expect(page.getByRole('heading', { name: '커뮤니티' })).toBeVisible()
+  })
+
   test('logout shows confirm and can cancel', async ({ page }) => {
     const account = makeTestAccount('leave_logout')
     await bootstrapSession(page, account)
