@@ -171,6 +171,35 @@ export async function updateTodayEmotionPublic(
   }
 }
 
+export async function withdrawAccount(
+  currentPassword: string,
+  confirmed: boolean,
+): Promise<AuthActionResult<null>> {
+  try {
+    const csrf = await fetchCsrf()
+    const response = await fetch('/api/auth/withdraw', {
+      method: 'POST',
+      credentials,
+      headers: {
+        'Content-Type': 'application/json',
+        [csrf.headerName]: csrf.token,
+      },
+      body: JSON.stringify({ currentPassword, confirmed }),
+    })
+    if (response.status === 204) {
+      return { ok: true, data: null }
+    }
+    const message = await readMessage(response)
+    return {
+      ok: false,
+      status: response.status,
+      message: message ?? '회원 탈퇴에 실패했습니다. 다시 시도해 주세요.',
+    }
+  } catch {
+    return { ok: false, status: 0, message: '서버에 연결할 수 없습니다.' }
+  }
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,

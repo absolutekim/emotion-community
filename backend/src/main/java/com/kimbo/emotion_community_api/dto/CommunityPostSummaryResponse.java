@@ -11,5 +11,6 @@ public record CommunityPostSummaryResponse(
 		String authorDisplayName,
 		Instant createdAt,
 		String authorTodayEmotion,
-		String authorAvatarViewUrl) {
+		String authorAvatarViewUrl,
+		boolean authorWithdrawn) {
 }

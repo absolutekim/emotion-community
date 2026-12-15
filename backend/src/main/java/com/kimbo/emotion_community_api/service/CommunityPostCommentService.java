@@ -22,6 +22,7 @@ import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.CommunityPostComment;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+import com.kimbo.emotion_community_api.support.WithdrawnAuthorContent;
 
 @Service
 public class CommunityPostCommentService {
@@ -57,7 +58,8 @@ public class CommunityPostCommentService {
 		}
 		List<CommunityPostComment> comments = commentRepository.findByPost_IdOrderByCreatedAtAscIdAsc(postId);
 		Set<Long> authorIds = comments.stream()
-				.filter(comment -> !comment.isDeleted())
+				.filter(comment -> !comment.isDeleted() && !comment.isAuthorWithdrawn())
+				.filter(comment -> comment.getAuthor() != null)
 				.map(comment -> comment.getAuthor().getId())
 				.collect(Collectors.toCollection(HashSet::new));
 		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
@@ -76,6 +78,7 @@ public class CommunityPostCommentService {
 
 		CommunityPost post = postRepository.findById(postId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		CommunityPostService.assertPostCommentable(post);
 
 		User author = userRepository.findById(userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
@@ -100,7 +103,7 @@ public class CommunityPostCommentService {
 		if (!Objects.equals(parent.getPost().getId(), post.getId())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parent comment belongs to another post");
 		}
-		if (parent.isDeleted()) {
+		if (parent.isDeleted() || parent.isAuthorWithdrawn()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot reply to deleted comment");
 		}
 		return parent;
@@ -115,7 +118,7 @@ public class CommunityPostCommentService {
 
 		CommunityPostComment comment = commentRepository.findByIdAndAuthor_Id(commentId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		if (comment.isDeleted()) {
+		if (comment.isDeleted() || comment.isAuthorWithdrawn()) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		comment.updateBody(body);
@@ -141,6 +144,20 @@ public class CommunityPostCommentService {
 			Map<Long, String> todayEmotions,
 			Map<Long, String> avatarUrls) {
 		Long parentId = comment.getParent() == null ? null : comment.getParent().getId();
+		if (comment.isAuthorWithdrawn()) {
+			return new CommunityPostCommentResponse(
+					comment.getId(),
+					comment.getPost().getId(),
+					parentId,
+					comment.getBody(),
+					0L,
+					WithdrawnAuthorContent.AUTHOR_DISPLAY_NAME,
+					comment.getCreatedAt(),
+					false,
+					null,
+					null,
+					true);
+		}
 		if (comment.isDeleted()) {
 			return new CommunityPostCommentResponse(
 					comment.getId(),
@@ -152,7 +169,8 @@ public class CommunityPostCommentService {
 					comment.getCreatedAt(),
 					true,
 					null,
-					null);
+					null,
+					false);
 		}
 		User author = comment.getAuthor();
 		return new CommunityPostCommentResponse(
@@ -165,6 +183,7 @@ public class CommunityPostCommentService {
 				comment.getCreatedAt(),
 				false,
 				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions),
-				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls));
+				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls),
+				false);
 	}
 }

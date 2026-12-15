@@ -23,6 +23,7 @@ describe('authSessionController', () => {
       onSessionExpired: expired,
       onAuthSyncSilent: vi.fn(),
       onPasswordChangedRemotely: vi.fn(),
+      onAccountWithdrawnRemotely: vi.fn(),
     })
     expect(reportProtectedApiUnauthorized()).toBe(false)
     expect(expired).not.toHaveBeenCalled()
@@ -34,6 +35,7 @@ describe('authSessionController', () => {
       onSessionExpired: expired,
       onAuthSyncSilent: vi.fn(),
       onPasswordChangedRemotely: vi.fn(),
+      onAccountWithdrawnRemotely: vi.fn(),
     })
     markAuthSessionEstablished()
   const epochBefore = getAuthSessionEpoch()

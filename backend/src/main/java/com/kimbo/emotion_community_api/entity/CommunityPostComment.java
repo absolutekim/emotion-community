@@ -28,9 +28,12 @@ public class CommunityPostComment {
 	@JoinColumn(name = "post_id", nullable = false)
 	private CommunityPost post;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "user_id", nullable = false)
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id")
 	private User author;
+
+	@Column(name = "author_withdrawn", nullable = false)
+	private boolean authorWithdrawn = false;
 
 	@Column(nullable = false, columnDefinition = "TEXT")
 	private String body;
@@ -97,5 +100,16 @@ public class CommunityPostComment {
 
 	public void markDeleted() {
 		this.deleted = true;
+	}
+
+	public boolean isAuthorWithdrawn() {
+		return authorWithdrawn;
+	}
+
+	public void markAuthorWithdrawn(String body) {
+		this.authorWithdrawn = true;
+		this.author = null;
+		this.body = body;
+		this.deleted = false;
 	}
 }

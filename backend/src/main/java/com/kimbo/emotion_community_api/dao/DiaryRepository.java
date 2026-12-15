@@ -6,12 +6,16 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.kimbo.emotion_community_api.entity.Diary;
 
 public interface DiaryRepository extends JpaRepository<Diary, Long> {
+
+	@Modifying
+	void deleteByUser_Id(long userId);
 
 	List<Diary> findByUser_IdOrderByCreatedAtDescIdDesc(Long userId);
 

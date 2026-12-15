@@ -28,6 +28,7 @@ import com.kimbo.emotion_community_api.dto.UpdateCommunityPostRequest;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.User;
 import com.kimbo.emotion_community_api.support.NicknamePolicy;
+import com.kimbo.emotion_community_api.support.WithdrawnAuthorContent;
 
 import jakarta.persistence.EntityManager;
 
@@ -147,18 +148,13 @@ public class CommunityPostService {
 					List.of(), pageNumber < totalPages, null, pageNumber, pageSize, totalCount, totalPages);
 		}
 		Set<Long> authorIds = page.stream()
+				.filter(post -> post.getAuthor() != null && !post.isAuthorWithdrawn())
 				.map(post -> post.getAuthor().getId())
 				.collect(Collectors.toCollection(HashSet::new));
 		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(authorIds);
 		Map<Long, String> avatarUrls = userProfileAvatarDisplayService.resolveAvatarViewUrls(authorIds);
 		List<CommunityPostSummaryResponse> items = page.stream()
-				.map(post -> new CommunityPostSummaryResponse(
-						post.getId(),
-						post.getTitle(),
-						NicknamePolicy.publicDisplayName(post.getAuthor()),
-						post.getCreatedAt(),
-						todayEmotionPublicDisplayService.authorTodayEmotionForApi(post.getAuthor(), todayEmotions),
-						userProfileAvatarDisplayService.authorAvatarViewUrlForApi(post.getAuthor().getId(), avatarUrls)))
+				.map(post -> toSummaryResponse(post, todayEmotions, avatarUrls))
 				.toList();
 		boolean hasMore = pageNumber < totalPages;
 		return new CommunityPostListPageResponse(
@@ -173,6 +169,7 @@ public class CommunityPostService {
 	public CommunityPostResponse update(long userId, long postId, UpdateCommunityPostRequest request) {
 		CommunityPost post = communityPostRepository.findByIdAndAuthor_Id(postId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		assertPostMutable(post);
 
 		String title = request.title() == null ? "" : request.title().trim();
 		String body = request.body() == null ? "" : request.body().trim();
@@ -190,6 +187,7 @@ public class CommunityPostService {
 	public void delete(long userId, long postId) {
 		CommunityPost post = communityPostRepository.findByIdAndAuthor_Id(postId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		assertPostMutable(post);
 		String imageKey = post.getImageObjectKey();
 		if (imageKey != null && !imageKey.isBlank()) {
 			communityPostImageService.retainPostImageDeleteTarget(postId, imageKey);
@@ -229,7 +227,47 @@ public class CommunityPostService {
 		return loadRecommendCounts(List.of(postId)).getOrDefault(postId, 0L);
 	}
 
+	private CommunityPostSummaryResponse toSummaryResponse(
+			CommunityPost post,
+			Map<Long, String> todayEmotions,
+			Map<Long, String> avatarUrls) {
+		if (post.isAuthorWithdrawn()) {
+			return new CommunityPostSummaryResponse(
+					post.getId(),
+					post.getTitle(),
+					WithdrawnAuthorContent.AUTHOR_DISPLAY_NAME,
+					post.getCreatedAt(),
+					null,
+					null,
+					true);
+		}
+		User author = post.getAuthor();
+		return new CommunityPostSummaryResponse(
+				post.getId(),
+				post.getTitle(),
+				NicknamePolicy.publicDisplayName(author),
+				post.getCreatedAt(),
+				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions),
+				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls),
+				false);
+	}
+
 	private CommunityPostResponse toResponse(CommunityPost post, long recommendCount, boolean recommendedByMe) {
+		if (post.isAuthorWithdrawn()) {
+			return new CommunityPostResponse(
+					post.getId(),
+					post.getTitle(),
+					post.getBody(),
+					0L,
+					WithdrawnAuthorContent.AUTHOR_DISPLAY_NAME,
+					post.getCreatedAt(),
+					recommendCount,
+					false,
+					null,
+					null,
+					null,
+					true);
+		}
 		User author = post.getAuthor();
 		String imageViewUrl = communityPostImageService.presignViewUrl(post.getImageObjectKey());
 		Map<Long, String> todayEmotions = todayEmotionPublicDisplayService
@@ -246,6 +284,19 @@ public class CommunityPostService {
 				recommendedByMe,
 				imageViewUrl,
 				todayEmotionPublicDisplayService.authorTodayEmotionForApi(author, todayEmotions),
-				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls));
+				userProfileAvatarDisplayService.authorAvatarViewUrlForApi(author.getId(), avatarUrls),
+				false);
+	}
+
+	static void assertPostMutable(CommunityPost post) {
+		if (post.isAuthorWithdrawn()) {
+			throw new ResponseStatusException(HttpStatus.GONE, "삭제된 게시글입니다.");
+		}
+	}
+
+	static void assertPostCommentable(CommunityPost post) {
+		if (post.isAuthorWithdrawn()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "삭제된 게시글에는 댓글을 작성할 수 없습니다.");
+		}
 	}
 }

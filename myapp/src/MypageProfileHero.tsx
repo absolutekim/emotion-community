@@ -10,6 +10,7 @@ type MypageProfileHeroProps = {
   onAuthUserChange: (user: UserResponse) => void
   onProtectedAuthLost: () => void
   onPasswordChangeSuccess: () => void
+  onWithdrawSuccess: () => void
   /** Bump when diary list / calendar changes so today's emotion refreshes. */
   todayEmotionRefreshToken?: number
 }
@@ -24,6 +25,7 @@ export default function MypageProfileHero({
   onAuthUserChange,
   onProtectedAuthLost,
   onPasswordChangeSuccess,
+  onWithdrawSuccess,
   todayEmotionRefreshToken = 0,
 }: MypageProfileHeroProps) {
   const [editOpen, setEditOpen] = useState(false)
@@ -111,6 +113,7 @@ export default function MypageProfileHero({
         open={accountOpen}
         onClose={() => setAccountOpen(false)}
         onPasswordChangeSuccess={onPasswordChangeSuccess}
+        onWithdrawSuccess={onWithdrawSuccess}
         onProtectedAuthLost={onProtectedAuthLost}
       />
       <ProfileEditPanel

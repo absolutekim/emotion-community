@@ -9,6 +9,7 @@ export type AuthSessionControllerListener = {
   onSessionExpired: () => void
   onAuthSyncSilent: () => void
   onPasswordChangedRemotely: () => void
+  onAccountWithdrawnRemotely: () => void
 }
 
 let establishedSession = false
@@ -33,6 +34,12 @@ function emitAuthSyncSilent(): void {
 function emitPasswordChangedRemotely(): void {
   for (const listener of listeners) {
     listener.onPasswordChangedRemotely()
+  }
+}
+
+function emitAccountWithdrawnRemotely(): void {
+  for (const listener of listeners) {
+    listener.onAccountWithdrawnRemotely()
   }
 }
 
@@ -72,6 +79,7 @@ export function initAuthSessionBroadcast(): () => void {
   broadcastApi = createAuthSessionBroadcast({
     onAuthSyncFromOtherTab: () => emitAuthSyncSilent(),
     onPasswordChangedFromOtherTab: () => emitPasswordChangedRemotely(),
+    onAccountWithdrawnFromOtherTab: () => emitAccountWithdrawnRemotely(),
   })
   return () => {
     broadcastApi?.dispose()
@@ -85,6 +93,11 @@ export function notifyAuthSessionChangedExternally(): void {
 
 export function notifyPasswordChangedExternally(): void {
   broadcastApi?.postPasswordChanged()
+}
+
+export function notifyAccountWithdrawnExternally(): void {
+  emitAccountWithdrawnRemotely()
+  broadcastApi?.postAccountWithdrawn()
 }
 
 /**

@@ -13,6 +13,7 @@ export type CommunityPostResponse = {
   imageViewUrl: string | null
   authorTodayEmotion?: string | null
   authorAvatarViewUrl?: string | null
+  authorWithdrawn?: boolean
 }
 
 export const COMMUNITY_POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024
@@ -213,6 +214,7 @@ export type CommunityPostSummaryResponse = {
   commentCount?: number
   authorTodayEmotion?: string | null
   authorAvatarViewUrl?: string | null
+  authorWithdrawn?: boolean
 }
 
 export type CommunityPostListPage = {
@@ -378,6 +380,7 @@ export type CommunityPostCommentResponse = {
   deleted: boolean
   authorTodayEmotion?: string | null
   authorAvatarViewUrl?: string | null
+  authorWithdrawn?: boolean
 }
 
 export async function fetchCommunityPostComments(

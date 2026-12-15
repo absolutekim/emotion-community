@@ -15,5 +15,6 @@ public record CommunityPostCommentResponse(
 		Instant createdAt,
 		boolean deleted,
 		String authorTodayEmotion,
-		String authorAvatarViewUrl) {
+		String authorAvatarViewUrl,
+		boolean authorWithdrawn) {
 }

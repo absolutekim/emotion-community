@@ -47,9 +47,8 @@ public class CredentialsVersionValidationFilter extends OncePerRequestFilter {
 					return;
 				}
 				long sessionVersionLong = ((Number) sessionVersion).longValue();
-				long dbVersion = userRepository.findCredentialsVersionById(principal.getUser().getId())
-						.orElse(0L);
-				if (sessionVersionLong != dbVersion) {
+				var dbVersion = userRepository.findCredentialsVersionById(principal.getUser().getId());
+				if (dbVersion.isEmpty() || sessionVersionLong != dbVersion.get().longValue()) {
 					invalidateSessionAndRespond(response, session);
 					return;
 				}

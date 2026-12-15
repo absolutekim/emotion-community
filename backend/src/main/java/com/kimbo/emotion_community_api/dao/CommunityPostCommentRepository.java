@@ -13,6 +13,21 @@ public interface CommunityPostCommentRepository extends JpaRepository<CommunityP
 
 	List<CommunityPostComment> findByPost_IdOrderByCreatedAtAscIdAsc(long postId);
 
+	List<CommunityPostComment> findByParent_Id(long parentId);
+
+	List<CommunityPostComment> findAllByAuthor_IdOrderByIdAsc(long authorId);
+
+	@Query("""
+			SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END
+			FROM CommunityPostComment c
+			WHERE c.post.id = :postId
+			AND c.author IS NOT NULL
+			AND c.author.id <> :authorId
+			AND c.authorWithdrawn = false
+			AND c.deleted = false
+			""")
+	boolean existsActiveCommentByOtherUserOnPost(@Param("postId") long postId, @Param("authorId") long authorId);
+
 	Optional<CommunityPostComment> findByIdAndAuthor_Id(long id, long authorId);
 
 	boolean existsByIdAndDeletedFalseAndPost_Id(long id, long postId);
@@ -25,7 +40,7 @@ public interface CommunityPostCommentRepository extends JpaRepository<CommunityP
 			SELECT c
 			FROM CommunityPostComment c
 			JOIN FETCH c.post p
-			WHERE c.author.id = :userId AND c.deleted = false
+			WHERE c.author IS NOT NULL AND c.author.id = :userId AND c.deleted = false AND c.authorWithdrawn = false
 			ORDER BY c.createdAt DESC, c.id DESC
 			""")
 	List<CommunityPostComment> findVisibleByAuthorOrderByCreatedAtDescIdDesc(@Param("userId") long userId);

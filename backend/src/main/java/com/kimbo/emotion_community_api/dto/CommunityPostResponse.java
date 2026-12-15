@@ -16,5 +16,6 @@ public record CommunityPostResponse(
 		boolean recommendedByMe,
 		String imageViewUrl,
 		String authorTodayEmotion,
-		String authorAvatarViewUrl) {
+		String authorAvatarViewUrl,
+		boolean authorWithdrawn) {
 }
