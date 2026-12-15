@@ -1508,8 +1508,27 @@ a.btn {
   background: transparent;
 }
 
+.unsaved-leave-dialog.profile-edit-dialog {
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
+  opacity: 1;
+}
+
+.unsaved-leave-dialog::backdrop {
+  background: color-mix(in srgb, var(--ec-bg) 78%, transparent);
+}
+
 .unsaved-leave-dialog__inner {
   max-width: 24rem;
+  background: var(--ec-surface);
+}
+
+.unsaved-leave-dialog .profile-edit-dialog__header {
+  background: var(--ec-surface);
+}
+
+.unsaved-leave-dialog .profile-edit-dialog__body {
+  background: var(--ec-surface);
 }
 
 .unsaved-leave-dialog__body {
