@@ -17,6 +17,15 @@
 **/node_modules/
 **/dist/
 
+# Playwright local outputs (specs under myapp/e2e are committed)
+myapp/e2e/**/*.zip
+myapp/e2e/account-withdrawal-screenshots/
+myapp/e2e/password-change-screenshots/
+myapp/test-results/
+myapp/playwright-*.log
+myapp/e2e/screenshots/
+myapp/e2e-artifacts/
+
 # Python
 **/__pycache__/
 **/.venv/

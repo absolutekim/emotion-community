@@ -1,4 +1,6 @@
-import { useState, type ChangeEvent, type MutableRefObject } from 'react'
+import { useCallback, useMemo, useState, type ChangeEvent, type MutableRefObject } from 'react'
+import { isTextDirty } from './unsavedComposeDirty.ts'
+import { useRequestLeave, useUnsavedComposeGuard } from './useUnsavedComposeGuard.ts'
 import { deleteDiary, updateDiary, type DiaryResponse } from './api/diaries.ts'
 import { handleProtectedApiFailure } from './authProtectedApi.ts'
 import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
@@ -40,6 +42,7 @@ export default function DiaryListSection({
   const [editError, setEditError] = useState<string | null>(null)
   const [editSaving, setEditSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const requestLeave = useRequestLeave()
 
   function cancelEdit() {
     setEditingId(null)
@@ -52,6 +55,23 @@ export default function DiaryListSection({
     setEditingId(entry.id)
     setEditContent(entry.content)
     setEditError(null)
+  }
+
+  const editingEntry = useMemo(
+    () => (editingId !== null ? diaries.find((entry) => entry.id === editingId) : null),
+    [diaries, editingId],
+  )
+  const diaryEditDirty =
+    editingEntry !== null && editingEntry !== undefined && isTextDirty(editContent, editingEntry.content)
+
+  const discardDiaryEdit = useCallback(() => {
+    cancelEdit()
+  }, [])
+
+  useUnsavedComposeGuard('diary-list-edit', Boolean(diaryEditDirty), discardDiaryEdit)
+
+  function handleCancelEditClick() {
+    requestLeave(cancelEdit, cancelEdit)
   }
 
   async function handleEditSave(entryId: number) {
@@ -200,7 +220,12 @@ export default function DiaryListSection({
                   >
                     {editSaving ? '저장 중…' : '저장'}
                   </button>
-                  <button type="button" className="btn btn-secondary" onClick={cancelEdit} disabled={editSaving}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleCancelEditClick}
+                    disabled={editSaving}
+                  >
                     취소
                   </button>
                 </div>

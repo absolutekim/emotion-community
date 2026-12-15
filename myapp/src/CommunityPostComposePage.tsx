@@ -1,5 +1,9 @@
 import { useEffect } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import GuardedLink from './GuardedLink.tsx'
+import { useGuardedNavigate } from './useGuardedNavigate.ts'
+import { withUnsavedLeaveBypass } from './unsavedLeaveBypass.ts'
+import { useNavigate } from 'react-router-dom'
 import type { UserResponse } from './api/auth.ts'
 import {
   communityComposePath,
@@ -21,7 +25,8 @@ export default function CommunityPostComposePage({
   onProtectedAuthLost,
 }: Props) {
   const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
+  const navigateImmediate = useNavigate()
   const returnPage = parseReturnPageParam(searchParams)
 
   useEffect(() => {
@@ -37,16 +42,18 @@ export default function CommunityPostComposePage({
   }
 
   function handleSuccess(postId: number) {
-    navigate(`/community/posts/${postId}`)
+    withUnsavedLeaveBypass(() => {
+      navigateImmediate(`/community/posts/${postId}`)
+    })
   }
 
   return (
     <main className="app-main-inner page-community page-community--compose">
       <header className="community-list-head community-list-head--compose">
         <h1 className="community-list-head__title">글 쓰기</h1>
-        <Link to={communityListPath(returnPage)} className="community-back-link">
+        <GuardedLink to={communityListPath(returnPage)} className="community-back-link">
           목록으로
-        </Link>
+        </GuardedLink>
       </header>
 
       {authUser ? (

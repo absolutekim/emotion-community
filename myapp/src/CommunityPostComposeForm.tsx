@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import {
   abandonCommunityPostImageUpload,
   COMMUNITY_POST_IMAGE_MAX_BYTES,
@@ -13,6 +14,11 @@ import {
   stashCommunityComposeDraft,
   takeCommunityComposeDraftForUser,
 } from './authComposerDraftStore.ts'
+import {
+  hasCommunityPostComposeAttachment,
+  isCommunityPostComposeDirty,
+} from './unsavedComposeDirty.ts'
+import { useRequestLeave, useUnsavedComposeGuard } from './useUnsavedComposeGuard.ts'
 
 type Props = {
   authUserId: number
@@ -37,6 +43,8 @@ export default function CommunityPostComposeForm({
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
   const [pendingUploadId, setPendingUploadId] = useState<number | null>(null)
   const [imageUploading, setImageUploading] = useState(false)
+  const requestLeave = useRequestLeave()
+  const formMountedRef = useRef(true)
 
   const clearPendingImage = useCallback(() => {
     if (imagePreviewUrl) {
@@ -63,13 +71,31 @@ export default function CommunityPostComposeForm({
   }, [authUserId])
 
   useEffect(() => {
+    formMountedRef.current = true
     return () => {
+      formMountedRef.current = false
       stashCommunityComposeDraft(authUserId, title, body)
       if (imagePreviewUrl) {
         URL.revokeObjectURL(imagePreviewUrl)
       }
     }
   }, [authUserId, title, body, imagePreviewUrl])
+
+  const discardCompose = useCallback(() => {
+    abandonPendingUpload(pendingUploadId)
+    clearPendingImage()
+    setTitle('')
+    setBody('')
+    setFormError(null)
+  }, [abandonPendingUpload, clearPendingImage, pendingUploadId])
+
+  const hasAttachment = hasCommunityPostComposeAttachment(
+    imageFile,
+    imagePreviewUrl,
+    pendingUploadId,
+  )
+  const composeDirty = isCommunityPostComposeDirty(title, body, hasAttachment)
+  useUnsavedComposeGuard('community-post-compose', composeDirty, discardCompose)
 
   async function handleImageChange(file: File | null) {
     abandonPendingUpload(pendingUploadId)
@@ -98,12 +124,19 @@ export default function CommunityPostComposeForm({
         return
       }
       setFormError(req.message ?? '이미지 업로드 준비에 실패했습니다.')
+      if (!formMountedRef.current) return
       clearPendingImage()
       return
     }
 
     const uploaded = await uploadCommunityPostImageToS3(req.uploadUrl, file)
     setImageUploading(false)
+    if (!formMountedRef.current) {
+      if (uploaded.ok) {
+        void abandonCommunityPostImageUpload(req.uploadId)
+      }
+      return
+    }
     if (!uploaded.ok) {
       void abandonCommunityPostImageUpload(req.uploadId)
       setFormError(communityImageUploadUserMessage(uploaded))
@@ -120,9 +153,7 @@ export default function CommunityPostComposeForm({
   }
 
   function handleCancelClick() {
-    abandonPendingUpload(pendingUploadId)
-    clearPendingImage()
-    onCancel()
+    requestLeave(onCancel)
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -151,15 +182,16 @@ export default function CommunityPostComposeForm({
         onProtectedAuthLost()
         return
       }
-      abandonPendingUpload(pendingUploadId)
       setFormError(result.message ?? '게시글 작성에 실패했습니다.')
-      if (pendingUploadId !== null) {
-        clearPendingImage()
-      }
       return
     }
 
-    clearPendingImage()
+    flushSync(() => {
+      clearPendingImage()
+      setTitle('')
+      setBody('')
+      setFormError(null)
+    })
     onSuccess(result.data)
   }
 
