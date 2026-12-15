@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { bootstrapSession, makeTestAccount, waitAuthUiReady } from './auth-helpers.ts'
 import {
+  createCommunityPostForLive,
   createTimezoneContext,
   enableTodayEmotionPublic,
   mockSelfTodayEmotionRoute,
   readHeroTodayEmotionText,
+  readTodayEmotionAriaName,
+  saveAnalyzedDiaryForLive,
 } from './today-emotion-helpers.ts'
 
 /**
@@ -79,6 +82,8 @@ test.describe('today emotion timezone parity (mocked API)', () => {
  * Live 서버: 같은 계정이면 TZ와 무관하게 동일 API 결과(실제 오늘 한국 기준).
  */
 test.describe('today emotion timezone parity (live API)', () => {
+  test.describe.configure({ mode: 'serial' })
+
   test('Seoul and Kuala_Lumpur match after enabling public display', async ({ browser, baseURL }) => {
     test.skip(!baseURL?.startsWith('http'), 'PLAYWRIGHT_BASE_URL required')
 
@@ -96,9 +101,14 @@ test.describe('today emotion timezone parity (live API)', () => {
     await seoulPage.reload()
     await expect(seoulPage.locator('.mypage-profile-hero__emotion')).toBeVisible({ timeout: 20_000 })
     const seoulFetch = await seoulEmotionOk
-    test.skip(!seoulFetch.ok(), `live stack today-emotion HTTP ${seoulFetch.status()} — rebuild docker api/web from this branch`)
+    expect(seoulFetch.ok(), `live today-emotion HTTP ${seoulFetch.status()}`).toBeTruthy()
     await expect(seoulPage.getByText('오늘의 감정을 불러올 수 없습니다.')).not.toBeVisible({ timeout: 20_000 })
+    await expect
+      .poll(async () => readHeroTodayEmotionText(seoulPage), { timeout: 20_000 })
+      .not.toEqual('__loading__')
     const seoulEmotion = await readHeroTodayEmotionText(seoulPage)
+    expect(seoulEmotion).not.toBe('__error__')
+    expect(seoulEmotion).not.toBe('__loading__')
 
     const storage = await seoul.storageState()
     await seoul.close()
@@ -119,10 +129,79 @@ test.describe('today emotion timezone parity (live API)', () => {
     const klFetch = await klEmotionOk
     expect(klFetch.ok(), `today-emotion status ${klFetch.status()}`).toBeTruthy()
     await expect(klPage.getByText('오늘의 감정을 불러올 수 없습니다.')).not.toBeVisible({ timeout: 20_000 })
-    const klEmotion = await readHeroTodayEmotionText(klPage)
-    expect(seoulEmotion).not.toBe('__error__')
-    expect(klEmotion).not.toBe('__error__')
-    expect(seoulEmotion).toEqual(klEmotion)
+    await expect
+      .poll(async () => readHeroTodayEmotionText(klPage), { timeout: 20_000 })
+      .toEqual(seoulEmotion)
+
+    await kl.close()
+  })
+
+  test('Seoul and Kuala_Lumpur match on mypage and community author emotions (live)', async ({
+    browser,
+    baseURL,
+  }) => {
+    test.skip(!baseURL?.startsWith('http'), 'PLAYWRIGHT_BASE_URL required')
+    test.setTimeout(180_000)
+
+    const seoul = await createTimezoneContext(browser, 'Asia/Seoul')
+    const account = makeTestAccount('tz_live_comm')
+    const postTitle = `live_emotion_${Date.now()}`
+
+    const seoulPage = await seoul.newPage()
+    await bootstrapSession(seoulPage, account)
+    await seoulPage.goto('/mypage')
+    await enableTodayEmotionPublic(seoulPage)
+    await saveAnalyzedDiaryForLive(seoulPage)
+    await createCommunityPostForLive(seoulPage, postTitle)
+    await seoulPage.goto('/mypage')
+    await expect(seoulPage.getByText('오늘의 감정을 불러올 수 없습니다.')).not.toBeVisible({ timeout: 20_000 })
+    await expect
+      .poll(async () => readTodayEmotionAriaName(seoulPage), { timeout: 20_000 })
+      .not.toBeNull()
+    const seoulMypageEmotion = (await readTodayEmotionAriaName(seoulPage))!
+    expect(seoulMypageEmotion).not.toBe('없음')
+
+    await seoulPage.goto('/community')
+    const seoulListRow = seoulPage.getByRole('link', { name: new RegExp(postTitle) })
+    await expect(seoulListRow).toBeVisible({ timeout: 20_000 })
+    const seoulListEmotion = await readTodayEmotionAriaName(seoulPage, seoulListRow)
+    expect(seoulListEmotion).toEqual(seoulMypageEmotion)
+
+    await seoulListRow.click()
+    await expect(seoulPage.getByRole('heading', { name: postTitle })).toBeVisible()
+    const seoulDetailEmotion = await readTodayEmotionAriaName(seoulPage)
+    expect(seoulDetailEmotion).toEqual(seoulMypageEmotion)
+
+    const storage = await seoul.storageState()
+    await seoul.close()
+
+    const kl = await browser.newContext({
+      timezoneId: 'Asia/Kuala_Lumpur',
+      locale: 'ko-KR',
+      storageState: storage,
+    })
+    const klPage = await kl.newPage()
+    await klPage.goto('/')
+    await waitAuthUiReady(klPage)
+
+    await klPage.goto('/mypage')
+    await expect(klPage.getByText('오늘의 감정을 불러올 수 없습니다.')).not.toBeVisible({ timeout: 20_000 })
+    await expect
+      .poll(async () => readTodayEmotionAriaName(klPage), { timeout: 20_000 })
+      .toEqual(seoulMypageEmotion)
+
+    await klPage.goto('/community')
+    const klListRow = klPage.getByRole('link', { name: new RegExp(postTitle) })
+    await expect(klListRow).toBeVisible()
+    await expect
+      .poll(async () => readTodayEmotionAriaName(klPage, klListRow), { timeout: 20_000 })
+      .toEqual(seoulMypageEmotion)
+
+    await klListRow.click()
+    await expect(klPage.getByRole('heading', { name: postTitle })).toBeVisible()
+    await expect
+      .poll(async () => readTodayEmotionAriaName(klPage), { timeout: 20_000 })
+      .toEqual(seoulMypageEmotion)
 
     await kl.close()
   })

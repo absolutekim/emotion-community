@@ -7,6 +7,7 @@ import {
   DevEmotionMotionPreviewRoute,
   HomeRoute,
   MypageRoute,
+  NotFoundRoute,
 } from './appRouteElements.tsx'
 
 const devRoutes = import.meta.env.DEV
@@ -29,6 +30,7 @@ export const appRouter = createBrowserRouter([
       { path: 'community/posts/new', element: <CommunityComposeRoute /> },
       { path: 'community/posts/:postId', element: <CommunityPostDetailRoute /> },
       ...devRoutes,
+      { path: '*', element: <NotFoundRoute /> },
     ],
   },
 ])

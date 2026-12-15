@@ -12,6 +12,7 @@ import { formatCommunityListDate } from './communityListDisplay.ts'
 import type { UserResponse } from './api/auth.ts'
 import AuthorCommunityMeta from './AuthorCommunityMeta.tsx'
 import { useKoreaDayRefresh } from './useKoreaDayRefresh.ts'
+import ReadFetchErrorPanel from './ReadFetchErrorPanel.tsx'
 
 type CommunityPageProps = {
   authUser: UserResponse | null
@@ -43,6 +44,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   const [listPage, setListPage] = useState(1)
   const [listTotalPages, setListTotalPages] = useState(0)
   const [listError, setListError] = useState<string | null>(null)
+  const [listRetrying, setListRetrying] = useState(false)
 
   const listRevisionRef = useRef(0)
 
@@ -50,10 +52,9 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     if (focusTarget !== null) {
       return
     }
-    const revision = listRevisionRef.current
+    const revision = ++listRevisionRef.current
     setListLoading(true)
     setListError(null)
-    setPosts([])
 
     const result = await fetchCommunityPostsPage({
       page: pageFromUrl,
@@ -63,8 +64,10 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
       return
     }
     setListLoading(false)
+    setListRetrying(false)
 
     if (!result.ok) {
+      setPosts([])
       setListError('공개 글 목록을 불러올 수 없습니다.')
       return
     }
@@ -75,12 +78,10 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
   }, [focusTarget, pageFromUrl])
 
   useEffect(() => {
-    listRevisionRef.current += 1
     void loadListPage()
   }, [loadListPage])
 
   useKoreaDayRefresh(() => {
-    listRevisionRef.current += 1
     void loadListPage()
   })
 
@@ -123,11 +124,18 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
       </header>
 
       <section className="community-board" aria-busy={listLoading}>
-        {listLoading && <p className="status-muted community-board__status">목록을 불러오는 중…</p>}
+        {listLoading && !listError && (
+          <p className="status-muted community-board__status">목록을 불러오는 중…</p>
+        )}
         {listError && (
-          <p className="alert alert--error" role="alert">
-            {listError}
-          </p>
+          <ReadFetchErrorPanel
+            message={listError}
+            retrying={listRetrying || listLoading}
+            onRetry={() => {
+              setListRetrying(true)
+              void loadListPage()
+            }}
+          />
         )}
         {!listLoading && !listError && posts.length === 0 && (
           <p className="empty-state">아직 공개 글이 없습니다.</p>

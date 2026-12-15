@@ -4,12 +4,17 @@ import CommunityPostComposePage from './CommunityPostComposePage.tsx'
 import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
 import DiaryPage from './DiaryPage.tsx'
 import HomePage from './HomePage.tsx'
+import NotFoundPage from './NotFoundPage.tsx'
 import { useAppShell } from './appShellContext.tsx'
 
 const EmotionMotionPreviewPage = lazy(() => import('./EmotionMotionPreviewPage.tsx'))
 
 export function HomeRoute() {
   return <HomePage />
+}
+
+export function NotFoundRoute() {
+  return <NotFoundPage />
 }
 
 export function MypageRoute() {
@@ -23,6 +28,7 @@ export function MypageRoute() {
       onWithdrawSuccess={shell.onWithdrawSuccess}
       registerClear={shell.registerClearDiary}
       registerStashDraft={shell.registerStashDiaryDraft}
+      onShowToast={shell.showAppToast}
     />
   )
 }
@@ -49,6 +55,7 @@ export function CommunityPostDetailRoute() {
     <CommunityPostDetailPage
       authUser={shell.authUser}
       onProtectedAuthLost={shell.onProtectedAuthLost}
+      onShowToast={shell.showAppToast}
     />
   )
 }

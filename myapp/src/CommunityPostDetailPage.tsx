@@ -12,17 +12,24 @@ import {
   type CommunityFocusTarget,
 } from './communityFocus.ts'
 import CommunityPostListSection from './CommunityPostListSection.tsx'
+import CommunityPostNotFoundPanel from './CommunityPostNotFoundPanel.tsx'
+import ReadFetchErrorPanel from './ReadFetchErrorPanel.tsx'
 import type { UserResponse } from './api/auth.ts'
 import { useKoreaDayRefresh } from './useKoreaDayRefresh.ts'
+import { COMMUNITY_POST_DELETED_TOAST_MESSAGE } from './appToastMessages.ts'
 
 type CommunityPostDetailPageProps = {
   authUser: UserResponse | null
   onProtectedAuthLost: () => void
+  onShowToast?: (message: string) => void
 }
+
+type PostViewState = 'loading' | 'ready' | 'not-found' | 'error'
 
 export default function CommunityPostDetailPage({
   authUser,
   onProtectedAuthLost,
+  onShowToast,
 }: CommunityPostDetailPageProps) {
   const { postId: postIdParam } = useParams()
   const postId = Number(postIdParam)
@@ -45,32 +52,33 @@ export default function CommunityPostDetailPage({
   }, [postId, searchParams])
 
   const [post, setPost] = useState<CommunityPostResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [viewState, setViewState] = useState<PostViewState>('loading')
   const [koreaDayRefreshToken, setKoreaDayRefreshToken] = useState(0)
   const loadRevisionRef = useRef(0)
   const listOwnerRef = useRef<number | null>(null)
+  const [postFetchRetrying, setPostFetchRetrying] = useState(false)
 
   const loadPost = useCallback(async () => {
     if (!Number.isFinite(postId) || postId <= 0) {
-      setLoading(false)
-      setError('글을 찾을 수 없습니다.')
+      setViewState('not-found')
+      setPost(null)
       return
     }
     const revision = ++loadRevisionRef.current
-    setLoading(true)
-    setError(null)
+    setViewState('loading')
     const result = await fetchCommunityPostById(postId)
     if (revision !== loadRevisionRef.current) {
       return
     }
-    setLoading(false)
     if (!result.ok) {
       setPost(null)
-      setError(result.status === 404 ? '글을 찾을 수 없습니다.' : '글을 불러올 수 없습니다.')
+      setViewState(result.status === 404 ? 'not-found' : 'error')
+      setPostFetchRetrying(false)
       return
     }
     setPost(result.data)
+    setViewState('ready')
+    setPostFetchRetrying(false)
   }, [postId])
 
   useEffect(() => {
@@ -95,13 +103,21 @@ export default function CommunityPostDetailPage({
       </nav>
 
       <article className="community-board community-board--detail">
-        {loading && <p className="status-muted community-board__status">글을 불러오는 중…</p>}
-        {error && (
-          <p className="alert alert--error" role="alert">
-            {error}
-          </p>
+        {viewState === 'loading' && (
+          <p className="status-muted community-board__status">글을 불러오는 중…</p>
         )}
-        {!loading && !error && post && (
+        {viewState === 'not-found' && <CommunityPostNotFoundPanel listHref={listHref} />}
+        {viewState === 'error' && (
+          <ReadFetchErrorPanel
+            message="게시글을 불러올 수 없습니다. 네트워크 또는 서버 상태를 확인해 주세요."
+            retrying={postFetchRetrying}
+            onRetry={() => {
+              setPostFetchRetrying(true)
+              void loadPost()
+            }}
+          />
+        )}
+        {viewState === 'ready' && post && (
           <CommunityPostListSection
             posts={[post]}
             authUser={authUser}
@@ -112,6 +128,7 @@ export default function CommunityPostDetailPage({
               setPost(updated)
             }}
             onPostRemoved={() => {
+              onShowToast?.(COMMUNITY_POST_DELETED_TOAST_MESSAGE)
               navigate(listHref, { replace: true })
             }}
             onProtectedAuthLost={() => {
