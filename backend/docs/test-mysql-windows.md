@@ -61,6 +61,18 @@ Flyway가 테스트 DB에 마이그레이션을 적용한 뒤 전체 테스트�
 
 자격 증명을 로그에 남기지 말고, 터미널 세션에만 `TEST_*`를 설정하세요.
 
+## `Too many connections` (전체 `mvn test`)
+
+**원인:** Spring Test는 `@SpringBootTest` 속성 조합마다 ApplicationContext를 캐시합니다. 컨텍스트마다 HikariCP 풀(기본 최대 10)이 생기며, Docker MySQL의 `max_connections`(종종 151 전후)를 한 JVM 안에서 여러 컨텍스트가 합쳐 고갈할 수 있습니다. Surefire는 이미 `forkCount=1`, `reuseForks=true`입니다(프로세스 병렬 아님).
+
+**조치(테스트 전용, 운영 `application.properties` 무관):** `src/test/resources/application.properties`에서
+
+- `spring.datasource.hikari.maximum-pool-size=2`
+- `spring.datasource.hikari.minimum-idle=0`
+- `spring.test.context.cache.maxSize=12`
+
+컨텍스트당 동시 DB 연결을 줄이고, 오래된 테스트 컨텍스트 캐시를 더 빨리 비웁니다.
+
 ## Redis `SessionRepository` 통합 테스트 (선택)
 
 `RedisSessionRepositoryBeanIntegrationTest`는 호스트에서 Docker Redis에 붙을 때 컨테이너 IP가 필요할 수 있습니다.

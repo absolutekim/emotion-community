@@ -1,5 +1,7 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -10,6 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kimbo.emotion_community_api.config.CommunityPostImageProperties;
+import com.kimbo.emotion_community_api.config.PendingUploadMaintenanceProperties;
+import com.kimbo.emotion_community_api.support.PendingUploadSchedule;
+import com.kimbo.emotion_community_api.support.PendingUploadSupport;
 import com.kimbo.emotion_community_api.dao.UserProfileAvatarUploadRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.UserProfileAvatarUploadResponse;
@@ -39,22 +44,31 @@ public class UserProfileAvatarService {
 	static final String KEY_PREFIX = "user-profiles/";
 
 	private final CommunityPostImageProperties properties;
+	private final PendingUploadMaintenanceProperties maintenanceProperties;
 	private final UserProfileAvatarUploadRepository uploadRepository;
 	private final UserRepository userRepository;
+	private final S3ObjectDeleteQueueService s3ObjectDeleteQueueService;
 	private final S3Client s3Client;
 	private final S3Presigner s3Presigner;
+	private final Clock clock;
 
 	public UserProfileAvatarService(
 			CommunityPostImageProperties properties,
+			PendingUploadMaintenanceProperties maintenanceProperties,
 			UserProfileAvatarUploadRepository uploadRepository,
 			UserRepository userRepository,
+			S3ObjectDeleteQueueService s3ObjectDeleteQueueService,
 			S3Client s3Client,
-			S3Presigner s3Presigner) {
+			S3Presigner s3Presigner,
+			Clock clock) {
 		this.properties = properties;
+		this.maintenanceProperties = maintenanceProperties;
 		this.uploadRepository = uploadRepository;
 		this.userRepository = userRepository;
+		this.s3ObjectDeleteQueueService = s3ObjectDeleteQueueService;
 		this.s3Client = s3Client;
 		this.s3Presigner = s3Presigner;
+		this.clock = clock;
 	}
 
 	@Transactional
@@ -70,8 +84,16 @@ public class UserProfileAvatarService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
 		String pendingKey = pendingObjectKey(userId);
+		Instant uploadExpiresAt = PendingUploadSchedule.uploadExpiresAt(clock, properties);
+		Instant objectPurgeAfter = PendingUploadSchedule.objectPurgeAfter(uploadExpiresAt, maintenanceProperties);
 		UserProfileAvatarUpload saved = uploadRepository.save(
-				new UserProfileAvatarUpload(user, pendingKey, contentType.trim(), contentLength));
+				new UserProfileAvatarUpload(
+						user,
+						pendingKey,
+						contentType.trim(),
+						contentLength,
+						uploadExpiresAt,
+						objectPurgeAfter));
 
 		String uploadUrl = presignPut(pendingKey, contentType, contentLength);
 		return new UserProfileAvatarUploadResponse(saved.getId(), uploadUrl);
@@ -85,6 +107,7 @@ public class UserProfileAvatarService {
 		UserProfileAvatarUpload upload = uploadRepository
 				.findByIdAndUser_IdAndAttachedUserIdIsNull(uploadId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid avatar upload"));
+		PendingUploadSupport.assertAttachAllowed(upload.getUploadExpiresAt(), clock);
 
 		HeadObjectResponse head = headOrBadRequest(upload.getObjectKey());
 		validateHeadAgainstUpload(upload, head);
@@ -122,7 +145,9 @@ public class UserProfileAvatarService {
 		UserProfileAvatarUpload upload = uploadRepository
 				.findByIdAndUser_IdAndAttachedUserIdIsNull(uploadId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-		deleteObjectRequired(upload.getObjectKey(), "abandon-avatar-upload");
+		s3ObjectDeleteQueueService.enqueueScheduledPurgeAfterCommit(
+				upload.getObjectKey(),
+				upload.getObjectPurgeAfter());
 		uploadRepository.delete(upload);
 	}
 

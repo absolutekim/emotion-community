@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kimbo.emotion_community_api.dao.CommunityPostImageUploadRepository;
+import com.kimbo.emotion_community_api.dao.S3PendingObjectDeleteRepository;
 import com.kimbo.emotion_community_api.dao.CommunityPostRepository;
 import com.kimbo.emotion_community_api.dao.UserRepository;
 import com.kimbo.emotion_community_api.dto.CreateCommunityPostRequest;
@@ -65,6 +66,9 @@ class CommunityPostImageTest {
 
 	@Autowired
 	private CommunityPostImageUploadRepository uploadRepository;
+
+	@Autowired
+	private S3PendingObjectDeleteRepository pendingDeleteRepository;
 
 	@MockitoSpyBean
 	private CommunityPostRepository postRepository;
@@ -158,17 +162,15 @@ class CommunityPostImageTest {
 	}
 
 	@Test
-	void abandonWhenS3DeleteFailsKeepsUploadRecord() {
+	void abandonQueuesScheduledPurgeAndRemovesUploadRow() {
 		long uploadId = createMockedUpload(userA.getId(), "image/png", 100);
-		when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
-				.thenThrow(S3Exception.builder().message("delete-fail").build());
+		String pendingKey = uploadRepository.findById(uploadId).orElseThrow().getObjectKey();
 
-		assertThatThrownBy(() -> communityPostImageService.abandonUpload(userA.getId(), uploadId))
-				.isInstanceOf(ResponseStatusException.class)
-				.extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
-				.isEqualTo(502);
+		communityPostImageService.abandonUpload(userA.getId(), uploadId);
 
-		assertThat(uploadRepository.findById(uploadId)).isPresent();
+		assertThat(uploadRepository.findById(uploadId)).isEmpty();
+		assertThat(pendingDeleteRepository.findByObjectKey(pendingKey)).isPresent();
+		verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
 	}
 
 	@Test
@@ -282,11 +284,8 @@ class CommunityPostImageTest {
 	@Test
 	void abandonRemovesPendingUpload() {
 		long uploadId = createMockedUpload(userA.getId(), "image/png", 100);
-		when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
-				.thenReturn(software.amazon.awssdk.services.s3.model.DeleteObjectResponse.builder().build());
 
 		communityPostImageService.abandonUpload(userA.getId(), uploadId);
-		verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
 		assertThat(uploadRepository.findById(uploadId)).isEmpty();
 	}
 
