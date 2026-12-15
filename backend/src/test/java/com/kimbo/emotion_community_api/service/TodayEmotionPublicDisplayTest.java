@@ -25,6 +25,7 @@ import com.kimbo.emotion_community_api.dto.CommunityPostSummaryResponse;
 import com.kimbo.emotion_community_api.entity.CommunityPost;
 import com.kimbo.emotion_community_api.entity.Diary;
 import com.kimbo.emotion_community_api.entity.User;
+import com.kimbo.emotion_community_api.support.DiaryCreatedAtTestSupport;
 import com.kimbo.emotion_community_api.support.DiaryLocalDates;
 import com.kimbo.emotion_community_api.support.S3PresignTestSupport;
 
@@ -106,9 +107,10 @@ class TodayEmotionPublicDisplayTest {
 		var start = DiaryLocalDates.startOfDayInclusive(today, SEOUL);
 		Diary older = diaryRepository.save(new Diary(author, "old", "슬픔"));
 		Diary newer = diaryRepository.save(new Diary(author, "new", "기쁨"));
-		stamp(older.getId(), start.plusSeconds(10));
-		stamp(newer.getId(), start.plusSeconds(100));
-		entityManager.clear();
+		DiaryCreatedAtTestSupport.stampAndVerify(
+				diaryRepository, entityManager, jdbcTemplate, older.getId(), start.plusSeconds(10));
+		DiaryCreatedAtTestSupport.stampAndVerify(
+				diaryRepository, entityManager, jdbcTemplate, newer.getId(), start.plusSeconds(100));
 
 		Map<Long, String> batch = todayEmotionPublicDisplayService.resolveAuthorTodayEmotions(Set.of(author.getId()));
 		assertThat(batch.get(author.getId())).isEqualTo("기쁨");
@@ -133,7 +135,4 @@ class TodayEmotionPublicDisplayTest {
 		assertThat(bComment.authorTodayEmotion()).isEqualTo("사랑");
 	}
 
-	private void stamp(long diaryId, Instant createdAt) {
-		jdbcTemplate.update("UPDATE diaries SET created_at = ? WHERE id = ?", java.sql.Timestamp.from(createdAt), diaryId);
-	}
 }

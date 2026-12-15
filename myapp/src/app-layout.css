@@ -1261,6 +1261,17 @@ a.btn {
   min-height: 1.35rem;
 }
 
+.mypage-profile-hero__emotion-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.mypage-profile-hero__emotion-error .alert {
+  margin: 0;
+}
+
 .mypage-profile-hero__emotion .author-today-emotion {
   font-size: var(--ec-font-muted);
   color: var(--ec-text-muted);

@@ -13,6 +13,7 @@ import {
 } from './communityFocus.ts'
 import CommunityPostListSection from './CommunityPostListSection.tsx'
 import type { UserResponse } from './api/auth.ts'
+import { useKoreaDayRefresh } from './useKoreaDayRefresh.ts'
 
 type CommunityPostDetailPageProps = {
   authUser: UserResponse | null
@@ -46,6 +47,7 @@ export default function CommunityPostDetailPage({
   const [post, setPost] = useState<CommunityPostResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [koreaDayRefreshToken, setKoreaDayRefreshToken] = useState(0)
   const loadRevisionRef = useRef(0)
   const listOwnerRef = useRef<number | null>(null)
 
@@ -74,6 +76,11 @@ export default function CommunityPostDetailPage({
   useEffect(() => {
     void loadPost()
   }, [loadPost])
+
+  useKoreaDayRefresh(() => {
+    setKoreaDayRefreshToken((n) => n + 1)
+    void loadPost()
+  })
 
   useEffect(() => {
     listOwnerRef.current = authUser?.id ?? null
@@ -111,6 +118,7 @@ export default function CommunityPostDetailPage({
               listOwnerRef.current = null
               onProtectedAuthLost()
             }}
+            koreaDayRefreshToken={koreaDayRefreshToken}
           />
         )}
       </article>

@@ -11,6 +11,7 @@ import CommunityListPagination from './CommunityListPagination.tsx'
 import { formatCommunityListDate } from './communityListDisplay.ts'
 import type { UserResponse } from './api/auth.ts'
 import AuthorCommunityMeta from './AuthorCommunityMeta.tsx'
+import { useKoreaDayRefresh } from './useKoreaDayRefresh.ts'
 
 type CommunityPageProps = {
   authUser: UserResponse | null
@@ -77,6 +78,11 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
     listRevisionRef.current += 1
     void loadListPage()
   }, [loadListPage])
+
+  useKoreaDayRefresh(() => {
+    listRevisionRef.current += 1
+    void loadListPage()
+  })
 
   const goToPage = useCallback(
     (target: number) => {

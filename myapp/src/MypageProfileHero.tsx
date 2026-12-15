@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UserResponse } from './api/auth.ts'
 import { AuthorTodayEmotionLine } from './authorTodayEmotionDisplay.tsx'
 import AccountSettingsPanel from './AccountSettingsPanel.tsx'
 import ProfileEditPanel from './ProfileEditPanel.tsx'
 import { fetchSelfTodayEmotionForDisplay } from './selfTodayEmotion.ts'
+import { useKoreaDayRefresh } from './useKoreaDayRefresh.ts'
 
 type MypageProfileHeroProps = {
   authUser: UserResponse
@@ -31,23 +32,46 @@ export default function MypageProfileHero({
   const [editOpen, setEditOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [selfTodayEmotion, setSelfTodayEmotion] = useState<string | undefined>(undefined)
+  const [todayEmotionLoading, setTodayEmotionLoading] = useState(true)
+  const [todayEmotionError, setTodayEmotionError] = useState<string | null>(null)
+  const loadGenRef = useRef(0)
 
   useEffect(() => {
     setEditOpen(false)
     setAccountOpen(false)
   }, [authUser.id])
 
-  useEffect(() => {
-    let cancelled = false
-    void fetchSelfTodayEmotionForDisplay(authUser).then((value) => {
-      if (!cancelled) {
-        setSelfTodayEmotion(value)
-      }
-    })
-    return () => {
-      cancelled = true
+  const loadTodayEmotion = useCallback(async () => {
+    const generation = ++loadGenRef.current
+    const expectedUserId = authUser.id
+    if (!authUser.todayEmotionPublic) {
+      setTodayEmotionLoading(false)
+      setTodayEmotionError(null)
+      setSelfTodayEmotion(undefined)
+      return
     }
-  }, [authUser.id, authUser.todayEmotionPublic, todayEmotionRefreshToken])
+    setTodayEmotionLoading(true)
+    setTodayEmotionError(null)
+    const result = await fetchSelfTodayEmotionForDisplay()
+    if (generation !== loadGenRef.current || expectedUserId !== authUser.id) {
+      return
+    }
+    setTodayEmotionLoading(false)
+    if (!result.ok) {
+      setSelfTodayEmotion(undefined)
+      setTodayEmotionError('오늘의 감정을 불러올 수 없습니다.')
+      return
+    }
+    setSelfTodayEmotion(result.display)
+  }, [authUser.id])
+
+  useEffect(() => {
+    void loadTodayEmotion()
+  }, [loadTodayEmotion, authUser.todayEmotionPublic, todayEmotionRefreshToken])
+
+  useKoreaDayRefresh(() => {
+    void loadTodayEmotion()
+  })
 
   const backgroundUrl = authUser.backgroundViewUrl ?? null
   const avatarUrl = authUser.avatarViewUrl ?? null
@@ -89,7 +113,25 @@ export default function MypageProfileHero({
           </div>
           <h1 className="mypage-profile-hero__name">{displayName(authUser)}</h1>
           <div className="mypage-profile-hero__emotion">
-            <AuthorTodayEmotionLine authorTodayEmotion={selfTodayEmotion} />
+            {todayEmotionError ? (
+              <span className="mypage-profile-hero__emotion-error">
+                <span className="alert alert--error" role="alert">
+                  {todayEmotionError}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn--compact"
+                  disabled={todayEmotionLoading}
+                  onClick={() => void loadTodayEmotion()}
+                >
+                  다시 시도
+                </button>
+              </span>
+            ) : !authUser.todayEmotionPublic ? null : todayEmotionLoading ? (
+              <span className="status-muted">오늘의 감정 불러오는 중…</span>
+            ) : (
+              <AuthorTodayEmotionLine authorTodayEmotion={selfTodayEmotion} />
+            )}
           </div>
           <div className="mypage-profile-hero__actions">
             <button

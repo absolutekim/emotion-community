@@ -1,8 +1,10 @@
 package com.kimbo.emotion_community_api.entity;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -60,6 +62,15 @@ public class Diary {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public void setCreatedAt(Instant createdAt) {
+		this.createdAt = createdAt == null ? null : createdAt.truncatedTo(ChronoUnit.SECONDS);
+	}
+
+	@PrePersist
+	void truncateCreatedAtToSeconds() {
+		createdAt = createdAt.truncatedTo(ChronoUnit.SECONDS);
 	}
 
 	public void updateContentAndEmotion(String content, String emotion) {
