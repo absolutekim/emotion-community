@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import GuardedLink from './GuardedLink.tsx'
+import { useGuardedNavigate } from './useGuardedNavigate.ts'
 import { parseCommunityFocusSearchParams } from './communityFocus.ts'
 import { COMMUNITY_PAGE_SIZE, parseCommunityPageParam } from './communityListPagination.ts'
 import { communityComposePath } from './communityComposeRoutes.ts'
@@ -16,7 +18,7 @@ type CommunityPageProps = {
 
 export default function CommunityPage({ authUser }: CommunityPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const focusTarget = useMemo(
     () => parseCommunityFocusSearchParams(searchParams),
     [searchParams],
@@ -134,7 +136,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
             <ul className="community-list">
               {posts.map((post) => (
                 <li key={post.id} className="community-list__item">
-                  <Link
+                  <GuardedLink
                     to={`/community/posts/${post.id}?returnPage=${listPage}`}
                     className="community-list-row"
                   >
@@ -158,7 +160,7 @@ export default function CommunityPage({ authUser }: CommunityPageProps) {
                         {post.commentCount}
                       </span>
                     )}
-                  </Link>
+                  </GuardedLink>
                 </li>
               ))}
             </ul>

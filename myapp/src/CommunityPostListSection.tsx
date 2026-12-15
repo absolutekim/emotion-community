@@ -1,4 +1,16 @@
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react'
+import { isTextDirty } from './unsavedComposeDirty.ts'
+import { useRequestLeave, useUnsavedComposeGuard } from './useUnsavedComposeGuard.ts'
 import type { CommunityFocusTarget } from './communityFocus.ts'
 import {
   cancelCommunityPostRecommend,
@@ -88,6 +100,7 @@ export default function CommunityPostListSection({
   const [replyDraft, setReplyDraft] = useState('')
   const [replySubmittingParentId, setReplySubmittingParentId] = useState<number | null>(null)
   const [recommendingPostId, setRecommendingPostId] = useState<number | null>(null)
+  const requestLeave = useRequestLeave()
 
   function cancelEdit() {
     setEditingId(null)
@@ -192,10 +205,131 @@ export default function CommunityPostListSection({
     }
   }
 
+  function findCommentById(commentId: number): CommunityPostCommentResponse | undefined {
+    for (const list of Object.values(commentsByPostId)) {
+      const found = list.find((comment) => comment.id === commentId)
+      if (found) {
+        return found
+      }
+    }
+    return undefined
+  }
+
+  function isPostCommentSurfaceDirty(postId: number): boolean {
+    if ((commentDraftByPostId[postId] ?? '').trim().length > 0) {
+      return true
+    }
+    if (replyingTo?.postId === postId && replyDraft.trim().length > 0) {
+      return true
+    }
+    if (editingCommentId !== null) {
+      const editingComment = findCommentById(editingCommentId)
+      if (
+        editingComment &&
+        (commentsByPostId[postId] ?? []).some((comment) => comment.id === editingCommentId) &&
+        isTextDirty(editCommentBody, editingComment.body)
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
+  const editingPost = useMemo(
+    () => (editingId !== null ? posts.find((post) => post.id === editingId) : null),
+    [editingId, posts],
+  )
+
+  const postEditDirty =
+    editingPost !== null &&
+    editingPost !== undefined &&
+    (isTextDirty(editTitle, editingPost.title) || isTextDirty(editBody, editingPost.body))
+
+  const editingComment = useMemo(
+    () => (editingCommentId !== null ? findCommentById(editingCommentId) : undefined),
+    // commentsByPostId drives lookup for editingCommentId
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editingCommentId, commentsByPostId],
+  )
+
+  const commentEditDirty =
+    editingComment !== undefined && isTextDirty(editCommentBody, editingComment.body)
+
+  const anyCommentDraftDirty = useMemo(
+    () => Object.values(commentDraftByPostId).some((draft) => draft.trim().length > 0),
+    [commentDraftByPostId],
+  )
+
+  const replyDraftDirty = replyingTo !== null && replyDraft.trim().length > 0
+
+  const discardCommunityCompose = useCallback(() => {
+    cancelEdit()
+    cancelCommentEdit()
+    cancelReply()
+    setCommentDraftByPostId({})
+  }, [])
+
+  useUnsavedComposeGuard(
+    'community-post-interactions',
+    postEditDirty || commentEditDirty || anyCommentDraftDirty || replyDraftDirty,
+    discardCommunityCompose,
+  )
+
+  function guardedCancelEdit() {
+    requestLeave(cancelEdit, cancelEdit)
+  }
+
+  function guardedCancelCommentEdit() {
+    requestLeave(cancelCommentEdit, cancelCommentEdit)
+  }
+
+  function guardedCancelReply() {
+    requestLeave(cancelReply, cancelReply)
+  }
+
   async function toggleComments(postId: number) {
     if (expandedCommentsPostId === postId) {
-      setExpandedCommentsPostId(null)
-      setCommentsError(null)
+      const collapse = () => {
+        setExpandedCommentsPostId(null)
+        setCommentsError(null)
+        if (replyingTo?.postId === postId) {
+          cancelReply()
+        }
+        if ((commentDraftByPostId[postId] ?? '').trim()) {
+          setCommentDraftByPostId((prev) => {
+            const next = { ...prev }
+            delete next[postId]
+            return next
+          })
+        }
+        const editingOnPost = editingCommentId !== null &&
+          (commentsByPostId[postId] ?? []).some((comment) => comment.id === editingCommentId)
+        if (editingOnPost) {
+          cancelCommentEdit()
+        }
+      }
+      if (isPostCommentSurfaceDirty(postId)) {
+        requestLeave(collapse, () => {
+          if (replyingTo?.postId === postId) {
+            cancelReply()
+          }
+          if ((commentDraftByPostId[postId] ?? '').trim()) {
+            setCommentDraftByPostId((prev) => {
+              const next = { ...prev }
+              delete next[postId]
+              return next
+            })
+          }
+          const editingOnPost =
+            editingCommentId !== null &&
+            (commentsByPostId[postId] ?? []).some((comment) => comment.id === editingCommentId)
+          if (editingOnPost) {
+            cancelCommentEdit()
+          }
+        })
+        return
+      }
+      collapse()
       return
     }
     setExpandedCommentsPostId(postId)
@@ -531,7 +665,7 @@ export default function CommunityPostListSection({
               <button
                 type="button"
                 className="btn btn-secondary btn--compact"
-                onClick={cancelCommentEdit}
+                onClick={guardedCancelCommentEdit}
                 disabled={commentEditSaving}
               >
                 취소
@@ -643,7 +777,7 @@ export default function CommunityPostListSection({
                     <button
                       type="button"
                       className="btn btn-secondary btn--compact"
-                      onClick={cancelReply}
+                      onClick={guardedCancelReply}
                       disabled={replySubmittingParentId === comment.id}
                     >
                       취소
@@ -762,7 +896,7 @@ export default function CommunityPostListSection({
                   >
                     {editSaving ? '저장 중…' : '저장'}
                   </button>
-                  <button type="button" className="btn btn-secondary" onClick={cancelEdit} disabled={editSaving}>
+                  <button type="button" className="btn btn-secondary" onClick={guardedCancelEdit} disabled={editSaving}>
                     취소
                   </button>
                 </div>

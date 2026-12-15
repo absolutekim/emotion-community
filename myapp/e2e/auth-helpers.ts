@@ -73,26 +73,41 @@ export async function bootstrapSession(page: Page, account: TestAccount) {
   await loginViaUi(page, account)
 }
 
-export async function navigateInApp(page: Page, path: string) {
+export type NavigateInAppOptions = {
+  /** When false, does not auto-click 나가기 — use for tests that assert the leave dialog itself. */
+  confirmLeave?: boolean
+}
+
+export async function navigateInApp(
+  page: Page,
+  path: string,
+  options: NavigateInAppOptions = {},
+) {
+  const confirmLeave = options.confirmLeave ?? true
   const menu = page.getByRole('navigation', { name: '주요 메뉴' })
   if (path === '/') {
     await menu.getByRole('link', { name: '홈' }).click()
+    if (confirmLeave) await confirmUnsavedLeaveIfOpen(page)
     await expect(page.getByRole('heading', { name: '어디로 갈까요?' })).toBeVisible()
     return
   }
   if (path === '/mypage') {
     await menu.getByRole('link', { name: '마이페이지' }).click()
+    if (confirmLeave) await confirmUnsavedLeaveIfOpen(page)
     await expect(page.getByRole('heading', { name: '일기 쓰기' })).toBeVisible()
     return
   }
   if (path === '/community') {
     await menu.getByRole('link', { name: '커뮤니티' }).click()
-    await expect(page.getByRole('heading', { name: '커뮤니티' })).toBeVisible()
+    if (confirmLeave) await confirmUnsavedLeaveIfOpen(page)
+    await expect(page.getByRole('heading', { name: '커뮤니티' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('button', { name: '글쓰기' })).toBeVisible({ timeout: 30_000 })
     return
   }
   if (path === '/community/posts/new') {
-    await navigateInApp(page, '/community')
+    await navigateInApp(page, '/community', options)
     await page.getByRole('button', { name: '글쓰기' }).click()
+    if (confirmLeave) await confirmUnsavedLeaveIfOpen(page)
     await expect(page.getByRole('heading', { name: '글 쓰기' })).toBeVisible()
     return
   }
@@ -215,12 +230,48 @@ export async function expectCommunityReadable(page: Page) {
   expect(status).toBe(200)
 }
 
+export async function confirmUnsavedLeaveIfOpen(
+  page: Page,
+  options: { appearTimeoutMs?: number } = {},
+) {
+  const appearTimeoutMs = options.appearTimeoutMs ?? 2_000
+  const dialog = page.getByRole('dialog', { name: '작성 중' })
+  try {
+    await dialog.waitFor({ state: 'visible', timeout: appearTimeoutMs })
+  } catch {
+    return
+  }
+  await page.getByRole('button', { name: '나가기' }).click()
+  await dialog.waitFor({ state: 'hidden', timeout: 5_000 })
+}
+
 export async function performLogout(page: Page) {
   const logoutResponse = page.waitForResponse(
     (response) =>
       response.url().includes('/api/auth/logout') && response.request().method() === 'POST',
   )
   await page.getByRole('button', { name: '로그아웃' }).click()
+
+  const dialog = page.getByRole('dialog', { name: '작성 중' })
+  const pollMs = 250
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    const response = await Promise.race([
+      logoutResponse,
+      new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), pollMs)
+      }),
+    ])
+    if (response) {
+      expect(response.status()).toBe(204)
+      return
+    }
+    if (await dialog.isVisible()) {
+      await page.getByRole('button', { name: '나가기' }).click()
+      await dialog.waitFor({ state: 'hidden', timeout: 5_000 })
+    }
+  }
+
   const response = await logoutResponse
   expect(response.status()).toBe(204)
 }

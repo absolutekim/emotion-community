@@ -1460,6 +1460,24 @@ a.btn {
   background: transparent;
 }
 
+.unsaved-leave-dialog__inner {
+  max-width: 24rem;
+}
+
+.unsaved-leave-dialog__body {
+  padding: 0 1.25rem 1.25rem;
+}
+
+.unsaved-leave-dialog__message {
+  margin: 0 0 1rem;
+  line-height: 1.5;
+  color: var(--ec-text);
+}
+
+.unsaved-leave-dialog__actions {
+  gap: 0.5rem;
+}
+
 .account-settings--dialog .account-settings__panel:last-child {
   border-bottom: none;
 }

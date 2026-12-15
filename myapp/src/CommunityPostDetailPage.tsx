@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import GuardedLink from './GuardedLink.tsx'
+import { useGuardedNavigate } from './useGuardedNavigate.ts'
 import {
   fetchCommunityPostById,
   type CommunityPostResponse,
@@ -24,7 +26,7 @@ export default function CommunityPostDetailPage({
   const { postId: postIdParam } = useParams()
   const postId = Number(postIdParam)
   const [searchParams] = useSearchParams()
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
 
   const returnPage = useMemo(() => parseCommunityReturnPage(searchParams), [searchParams])
   const listHref = `/community?page=${returnPage}`
@@ -80,9 +82,9 @@ export default function CommunityPostDetailPage({
   return (
     <main className="app-main-inner page-community page-community--detail">
       <nav className="community-detail-nav" aria-label="글 상세">
-        <Link to={listHref} className="community-back-link">
+        <GuardedLink to={listHref} className="community-back-link">
           목록으로
-        </Link>
+        </GuardedLink>
       </nav>
 
       <article className="community-board community-board--detail">

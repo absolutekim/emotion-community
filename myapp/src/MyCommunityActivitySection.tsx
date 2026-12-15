@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type MutableRefObject } from 'react'
-import { Link } from 'react-router-dom'
+import GuardedLink from './GuardedLink.tsx'
 import {
   fetchMyCommunityComments,
   fetchMyCommunityPosts,
@@ -95,10 +95,10 @@ export default function MyCommunityActivitySection({
           <ul className="my-community__list">
             {posts.map((post) => (
               <li key={post.id} className="my-community__item">
-                <Link className="my-community__link" to={communityFocusPath(post.id)}>
+                <GuardedLink className="my-community__link" to={communityFocusPath(post.id)}>
                   <span className="my-community__primary">{post.title}</span>
                   <span className="my-community__meta">{formatCreatedAt(post.createdAt)}</span>
-                </Link>
+                </GuardedLink>
               </li>
             ))}
           </ul>
@@ -113,7 +113,7 @@ export default function MyCommunityActivitySection({
           <ul className="my-community__list">
             {comments.map((comment) => (
               <li key={comment.id} className="my-community__item">
-                <Link
+                <GuardedLink
                   className="my-community__link"
                   to={communityFocusPath(comment.postId, comment.id)}
                 >
@@ -122,7 +122,7 @@ export default function MyCommunityActivitySection({
                     {comment.bodyPreview}
                   </span>
                   <span className="my-community__meta">{formatCreatedAt(comment.createdAt)}</span>
-                </Link>
+                </GuardedLink>
               </li>
             ))}
           </ul>

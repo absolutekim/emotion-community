@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type MutableRefObject } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useGuardedNavigate } from './useGuardedNavigate.ts'
 import {
   fetchCommunityReplyNotifications,
   markCommunityReplyNotificationRead,
@@ -27,7 +27,7 @@ export default function CommunityReplyNotificationsSection({
   listOwnerRef,
   onProtectedAuthLost,
 }: CommunityReplyNotificationsSectionProps) {
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const [items, setItems] = useState<CommunityReplyNotificationItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

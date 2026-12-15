@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import GuardedLink from './GuardedLink.tsx'
 import HomeBrandScene from './HomeBrandScene.tsx'
 
 export default function HomePage() {
@@ -15,17 +15,17 @@ export default function HomePage() {
           <section className="home-card card">
             <h2 className="home-card__title">마이페이지</h2>
             <p className="home-card__desc">일기를 쓰고 내 감정을 확인해요</p>
-            <Link to="/mypage" className="btn btn-primary home-card__action">
+            <GuardedLink to="/mypage" className="btn btn-primary home-card__action">
               일기 쓰기
-            </Link>
+            </GuardedLink>
           </section>
 
           <section className="home-card card">
             <h2 className="home-card__title">커뮤니티</h2>
             <p className="home-card__desc">다른 사람의 공개 글을 읽을 수 있어요</p>
-            <Link to="/community" className="btn btn-secondary home-card__action">
+            <GuardedLink to="/community" className="btn btn-secondary home-card__action">
               게시글 둘러보기
-            </Link>
+            </GuardedLink>
           </section>
         </div>
       </div>

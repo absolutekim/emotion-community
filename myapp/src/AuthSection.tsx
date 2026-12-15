@@ -27,6 +27,7 @@ import {
   type UserResponse,
 } from './api/auth.ts'
 import { validateLogin, validateSignup } from './authValidation.ts'
+import { useRequestLeave } from './useUnsavedComposeGuard.ts'
 
 type AuthSessionState =
   | { kind: 'loading' }
@@ -61,6 +62,7 @@ export default function AuthSection({
   onRegisterRetry,
 }: AuthSectionProps) {
   const navigate = useNavigate()
+  const requestLeave = useRequestLeave()
   const [session, setSession] = useState<AuthSessionState>({ kind: 'loading' })
   const [formView, setFormView] = useState<AuthFormView>('none')
   const refreshInFlightRef = useRef(false)
@@ -335,7 +337,7 @@ export default function AuthSection({
     setFormError(result.message ?? '로그인에 실패했습니다.')
   }
 
-  async function handleLogout() {
+  async function performLogoutRequest() {
     if (logoutSubmitting) return
     setLogoutSubmitting(true)
     const result = await logout()
@@ -352,6 +354,12 @@ export default function AuthSection({
       return
     }
     setFormError(result.message ?? '로그아웃에 실패했습니다.')
+  }
+
+  function handleLogout() {
+    requestLeave(() => {
+      void performLogoutRequest()
+    })
   }
 
   if (session.kind === 'loading') {
@@ -375,7 +383,7 @@ export default function AuthSection({
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => void handleLogout()}
+              onClick={handleLogout}
               disabled={logoutSubmitting}
             >
               {logoutSubmitting ? '로그아웃 중…' : '로그아웃'}

@@ -19,6 +19,8 @@ import { DIARY_CONTENT_MAX_CHARS } from './diaryContentLimits.ts'
 import { messageForAnalyzeHttpError, readApiErrorMessage } from './emotionAnalyzeErrors.ts'
 import EmotionAnimatedResultCard from './EmotionAnimatedResultCard.tsx'
 import DiaryEmotionStats from './DiaryEmotionStats.tsx'
+import { isDiaryComposeDirty } from './unsavedComposeDirty.ts'
+import { useUnsavedComposeGuard } from './useUnsavedComposeGuard.ts'
 
 type DiaryPageProps = {
   authUser: UserResponse | null
@@ -190,6 +192,19 @@ export default function DiaryPage({
       void loadDiariesForUser(authUser.id)
     }
   }, [authUser, loadDiariesForUser])
+
+  const discardDiaryCompose = useCallback(() => {
+    setContent('')
+    setResultVisible(false)
+    setEmotion(null)
+    setError(null)
+    setLoading(false)
+    setSaving(false)
+    contentRevisionRef.current += 1
+  }, [])
+
+  const diaryComposeDirty = isDiaryComposeDirty(content)
+  useUnsavedComposeGuard('diary-compose', diaryComposeDirty, discardDiaryCompose)
 
   const trimmed = content.trim()
   const busy = loading || saving
