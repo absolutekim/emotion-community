@@ -38,6 +38,9 @@ public class User {
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt = Instant.now();
 
+	@Column(name = "credentials_version", nullable = false)
+	private long credentialsVersion = 0L;
+
 	protected User() {
 	}
 
@@ -92,6 +95,18 @@ public class User {
 
 	public void setProfileBackgroundObjectKey(String profileBackgroundObjectKey) {
 		this.profileBackgroundObjectKey = profileBackgroundObjectKey;
+	}
+
+	public long getCredentialsVersion() {
+		return credentialsVersion;
+	}
+
+	public void setPasswordHash(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
+
+	public void bumpCredentialsVersion() {
+		this.credentialsVersion += 1L;
 	}
 
 	/** Detached user for authenticated session principal (not managed by JPA). */

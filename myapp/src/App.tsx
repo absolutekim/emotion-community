@@ -10,6 +10,11 @@ import {
 } from 'react-router-dom'
 import AppToast, { LOGOUT_TOAST_MESSAGE } from './AppToast.tsx'
 import { applyLogoutSuccessActions } from './appLogoutSuccess.ts'
+import {
+  applyPasswordChangeSuccessActions,
+  PASSWORD_CHANGED_TOAST_MESSAGE,
+} from './appPasswordChangeSuccess.ts'
+import { discardAllAuthComposeDrafts } from './authComposerDraftStore.ts'
 import AuthSection, { type AuthSessionKind } from './AuthSection.tsx'
 import CommunityPage from './CommunityPage.tsx'
 import CommunityPostDetailPage from './CommunityPostDetailPage.tsx'
@@ -70,6 +75,22 @@ function AppShell() {
     })
   }, [navigate])
 
+  const handlePasswordChangeSuccess = useCallback(() => {
+    applyPasswordChangeSuccessActions({
+      clearDiary: () => clearDiaryRef.current?.(),
+      setAuthUser: () => setAuthUser(null),
+      navigateHome: () => navigate('/', { replace: true }),
+      showPasswordChangedToast: () => setAppToastMessage(PASSWORD_CHANGED_TOAST_MESSAGE),
+    })
+  }, [navigate])
+
+  const handlePasswordChangedRemotely = useCallback(() => {
+    discardAllAuthComposeDrafts()
+    clearDiaryRef.current?.()
+    setAuthUser(null)
+    authRetryRef.current()
+  }, [])
+
   const handleProtectedAuthLost = useCallback(() => {
     handleProtectedApiUnauthorized(401)
   }, [])
@@ -121,8 +142,11 @@ function AppShell() {
       onAuthSyncSilent: () => {
         authRetryRef.current()
       },
+      onPasswordChangedRemotely: () => {
+        handlePasswordChangedRemotely()
+      },
     })
-  }, [])
+  }, [handlePasswordChangedRemotely])
 
   useEffect(() => {
     const requestSilentRefresh = () => {
@@ -226,6 +250,7 @@ function AppShell() {
                 authUser={authUser}
                 onAuthUserChange={handleAuthChange}
                 onProtectedAuthLost={handleProtectedAuthLost}
+                onPasswordChangeSuccess={handlePasswordChangeSuccess}
                 registerClear={(fn) => {
                   clearDiaryRef.current = fn
                 }}

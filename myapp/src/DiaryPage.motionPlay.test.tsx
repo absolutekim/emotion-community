@@ -71,6 +71,7 @@ describe('DiaryPage motion playToken (login save-only)', () => {
         authUser={authUser}
         onAuthUserChange={vi.fn()}
         onProtectedAuthLost={vi.fn()}
+        onPasswordChangeSuccess={vi.fn()}
         registerClear={() => {}}
         registerStashDraft={() => {}}
       />,
@@ -104,6 +105,7 @@ describe('DiaryPage motion playToken (login save-only)', () => {
         authUser={authUser}
         onAuthUserChange={vi.fn()}
         onProtectedAuthLost={vi.fn()}
+        onPasswordChangeSuccess={vi.fn()}
         registerClear={() => {}}
         registerStashDraft={() => {}}
       />,

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kimbo.emotion_community_api.dto.ChangePasswordRequest;
 import com.kimbo.emotion_community_api.dto.CsrfResponse;
 import com.kimbo.emotion_community_api.dto.LoginRequest;
 import com.kimbo.emotion_community_api.dto.SignupRequest;
@@ -62,6 +63,15 @@ public class AuthController {
 	@GetMapping("/me")
 	public UserResponse me() {
 		return authService.currentUser();
+	}
+
+	@PatchMapping("/password")
+	public ResponseEntity<Void> changePassword(
+			@Valid @RequestBody ChangePasswordRequest request,
+			HttpServletRequest httpRequest) {
+		CsrfGuard.requireMatchingHeader(httpRequest);
+		authService.changePassword(request, httpRequest);
+		return ResponseEntity.noContent().build();
 	}
 
 	@PatchMapping("/nickname")

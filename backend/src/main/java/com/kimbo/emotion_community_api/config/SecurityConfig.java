@@ -19,15 +19,20 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.http.HttpStatus;
 
 import com.kimbo.emotion_community_api.security.AppUserDetailsService;
+import com.kimbo.emotion_community_api.security.CredentialsVersionValidationFilter;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
 	private final AppUserDetailsService userDetailsService;
+	private final CredentialsVersionValidationFilter credentialsVersionValidationFilter;
 
-	public SecurityConfig(AppUserDetailsService userDetailsService) {
+	public SecurityConfig(
+			AppUserDetailsService userDetailsService,
+			CredentialsVersionValidationFilter credentialsVersionValidationFilter) {
 		this.userDetailsService = userDetailsService;
+		this.credentialsVersionValidationFilter = credentialsVersionValidationFilter;
 	}
 
 	@Bean
@@ -50,6 +55,8 @@ public class SecurityConfig {
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		http
+				.addFilterAfter(credentialsVersionValidationFilter,
+						org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
 				.csrf(csrf -> {
 					CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
 					requestHandler.setCsrfRequestAttributeName(null);
@@ -65,6 +72,7 @@ public class SecurityConfig {
 						.requestMatchers(
 								"/api/auth/me",
 								"/api/auth/logout",
+								"/api/auth/password",
 								"/api/auth/nickname",
 								"/api/auth/today-emotion-public",
 								"/api/auth/profile/**")

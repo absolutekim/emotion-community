@@ -1266,8 +1266,62 @@ a.btn {
   color: var(--ec-text-muted);
 }
 
-.mypage-profile-hero__edit {
+.mypage-profile-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 0.55rem;
   margin-top: 0.5rem;
+  max-width: 100%;
+}
+
+.password-field-block {
+  margin-bottom: 0.85rem;
+}
+
+.password-field-block:last-of-type {
+  margin-bottom: 1rem;
+}
+
+.password-field-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.password-field-row__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  height: 2.75rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.password-field-row__toggle {
+  flex-shrink: 0;
+  align-self: center;
+  min-width: 2.5rem;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-settings__policy {
+  margin: -0.35rem 0 1rem;
+  font-size: var(--ec-font-muted);
+  line-height: 1.45;
+}
+
+.account-settings__notice {
+  margin: 0 0 0.85rem;
+  line-height: 1.45;
+}
+
+.card--password-change {
+  padding: 0;
 }
 
 .profile-edit-dialog {
