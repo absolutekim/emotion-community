@@ -21,6 +21,7 @@ import com.kimbo.emotion_community_api.dto.AnalyzeEmotionResponse;
 import com.kimbo.emotion_community_api.dto.CreateDiaryRequest;
 import com.kimbo.emotion_community_api.dto.DiaryListPageResponse;
 import com.kimbo.emotion_community_api.dto.DiaryResponse;
+import com.kimbo.emotion_community_api.dto.SelfTodayEmotionResponse;
 import com.kimbo.emotion_community_api.dto.UpdateDiaryRequest;
 import com.kimbo.emotion_community_api.entity.Diary;
 import com.kimbo.emotion_community_api.entity.User;
@@ -39,6 +40,7 @@ public class DiaryService {
 	private final EmotionPreviewSessionCache previewSessionCache;
 	private final EntityManager entityManager;
 	private final DiaryContentValidator diaryContentValidator;
+	private final TodayEmotionPublicDisplayService todayEmotionPublicDisplayService;
 
 	public DiaryService(
 			DiaryRepository diaryRepository,
@@ -46,13 +48,15 @@ public class DiaryService {
 			EmotionInferenceService emotionInferenceService,
 			EmotionPreviewSessionCache previewSessionCache,
 			EntityManager entityManager,
-			DiaryContentValidator diaryContentValidator) {
+			DiaryContentValidator diaryContentValidator,
+			TodayEmotionPublicDisplayService todayEmotionPublicDisplayService) {
 		this.diaryRepository = diaryRepository;
 		this.userRepository = userRepository;
 		this.emotionInferenceService = emotionInferenceService;
 		this.previewSessionCache = previewSessionCache;
 		this.entityManager = entityManager;
 		this.diaryContentValidator = diaryContentValidator;
+		this.todayEmotionPublicDisplayService = todayEmotionPublicDisplayService;
 	}
 
 	@Transactional
@@ -188,6 +192,14 @@ public class DiaryService {
 		Diary diary = diaryRepository.findByIdAndUser_Id(diaryId, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 		diaryRepository.delete(diary);
+	}
+
+	@Transactional(readOnly = true)
+	public SelfTodayEmotionResponse getSelfTodayEmotion(long userId) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+		String authorTodayEmotion = todayEmotionPublicDisplayService.resolveTodayEmotionForUser(user);
+		return new SelfTodayEmotionResponse(user.isTodayEmotionPublic(), authorTodayEmotion);
 	}
 
 	private DiaryResponse toResponse(Diary diary) {

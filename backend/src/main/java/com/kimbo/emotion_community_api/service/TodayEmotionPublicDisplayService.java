@@ -1,10 +1,12 @@
 package com.kimbo.emotion_community_api.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,10 +26,15 @@ public class TodayEmotionPublicDisplayService {
 
 	private final UserRepository userRepository;
 	private final DiaryRepository diaryRepository;
+	private final Clock clock;
 
-	public TodayEmotionPublicDisplayService(UserRepository userRepository, DiaryRepository diaryRepository) {
+	public TodayEmotionPublicDisplayService(
+			UserRepository userRepository,
+			DiaryRepository diaryRepository,
+			Clock clock) {
 		this.userRepository = userRepository;
 		this.diaryRepository = diaryRepository;
+		this.clock = clock;
 	}
 
 	/**
@@ -56,7 +63,7 @@ public class TodayEmotionPublicDisplayService {
 			return result;
 		}
 
-		LocalDate todayKorea = LocalDate.now(KOREA_ZONE);
+		LocalDate todayKorea = LocalDate.now(clock.withZone(KOREA_ZONE));
 		var start = DiaryLocalDates.startOfDayInclusive(todayKorea, KOREA_ZONE);
 		var end = DiaryLocalDates.startOfNextDayExclusive(todayKorea, KOREA_ZONE);
 
@@ -77,5 +84,13 @@ public class TodayEmotionPublicDisplayService {
 			return null;
 		}
 		return batch.getOrDefault(author.getId(), "");
+	}
+
+	@Transactional(readOnly = true)
+	public String resolveTodayEmotionForUser(User user) {
+		if (user == null || !user.isTodayEmotionPublic()) {
+			return null;
+		}
+		return resolveAuthorTodayEmotions(List.of(user.getId())).getOrDefault(user.getId(), "");
 	}
 }

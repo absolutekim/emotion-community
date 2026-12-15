@@ -29,6 +29,30 @@ export type DiaryCalendarResult =
   | { ok: true; data: DiaryResponse[] }
   | { ok: false; status: number }
 
+export type SelfTodayEmotionResponse = {
+  todayEmotionPublic: boolean
+  authorTodayEmotion: string | null
+}
+
+export type SelfTodayEmotionResult =
+  | { ok: true; data: SelfTodayEmotionResponse }
+  | { ok: false; status: number }
+
+export async function fetchSelfTodayEmotion(): Promise<SelfTodayEmotionResult> {
+  try {
+    const response = await fetch('/api/diaries/today-emotion', { credentials })
+    if (response.status === 401) {
+      return { ok: false, status: 401 }
+    }
+    if (!response.ok) {
+      return { ok: false, status: response.status }
+    }
+    return { ok: true, data: (await response.json()) as SelfTodayEmotionResponse }
+  } catch {
+    return { ok: false, status: 0 }
+  }
+}
+
 export async function fetchDiaryCalendarMonth(
   year: number,
   month: number,

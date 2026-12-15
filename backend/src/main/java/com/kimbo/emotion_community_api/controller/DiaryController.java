@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimbo.emotion_community_api.dto.CreateDiaryRequest;
 import com.kimbo.emotion_community_api.dto.DiaryListPageResponse;
 import com.kimbo.emotion_community_api.dto.DiaryResponse;
+import com.kimbo.emotion_community_api.dto.SelfTodayEmotionResponse;
 import com.kimbo.emotion_community_api.dto.UpdateDiaryRequest;
 import com.kimbo.emotion_community_api.security.AppUserDetails;
 import com.kimbo.emotion_community_api.security.CsrfGuard;
@@ -66,6 +67,12 @@ public class DiaryController {
 			@RequestParam(required = false) String timeZone) {
 		long userId = currentUserId();
 		return diaryService.listForUserInCalendarMonth(userId, year, month, timeZone);
+	}
+
+	@GetMapping("/today-emotion")
+	public SelfTodayEmotionResponse todayEmotion() {
+		long userId = currentUserId();
+		return diaryService.getSelfTodayEmotion(userId);
 	}
 
 	@PutMapping("/{id}")

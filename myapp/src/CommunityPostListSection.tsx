@@ -39,6 +39,8 @@ type CommunityPostListSectionProps = {
   onProtectedAuthLost: () => void
   focusTarget?: CommunityFocusTarget | null
   presentation?: 'feed' | 'detail'
+  /** Bump after Korea date rollover so open comment threads refresh author emotions. */
+  koreaDayRefreshToken?: number
 }
 
 export default function CommunityPostListSection({
@@ -50,6 +52,7 @@ export default function CommunityPostListSection({
   onProtectedAuthLost,
   focusTarget = null,
   presentation = 'feed',
+  koreaDayRefreshToken = 0,
 }: CommunityPostListSectionProps) {
   const handleApiAuthFailure = async (status: number | undefined, message?: string | null) => {
     if (await handleProtectedApiFailure(status, message)) {
@@ -190,7 +193,7 @@ export default function CommunityPostListSection({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTarget, posts, commentsByPostId])
 
-  async function loadComments(postId: number): Promise<CommunityPostCommentResponse[] | null> {
+  const loadComments = useCallback(async (postId: number): Promise<CommunityPostCommentResponse[] | null> => {
     setCommentsLoadingPostId(postId)
     setCommentsError(null)
     try {
@@ -203,7 +206,18 @@ export default function CommunityPostListSection({
     } finally {
       setCommentsLoadingPostId(null)
     }
-  }
+  }, [])
+
+  const prevKoreaDayRefreshRef = useRef(koreaDayRefreshToken)
+  useEffect(() => {
+    if (prevKoreaDayRefreshRef.current === koreaDayRefreshToken) {
+      return
+    }
+    prevKoreaDayRefreshRef.current = koreaDayRefreshToken
+    if (expandedCommentsPostId !== null) {
+      void loadComments(expandedCommentsPostId)
+    }
+  }, [koreaDayRefreshToken, expandedCommentsPostId, loadComments])
 
   function findCommentById(commentId: number): CommunityPostCommentResponse | undefined {
     for (const list of Object.values(commentsByPostId)) {

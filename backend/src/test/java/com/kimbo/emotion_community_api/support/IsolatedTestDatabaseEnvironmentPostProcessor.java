@@ -37,10 +37,21 @@ public class IsolatedTestDatabaseEnvironmentPostProcessor implements Environment
 		validateJdbcTarget(testUrl);
 
 		Map<String, Object> forced = new HashMap<>();
-		forced.put("spring.datasource.url", testUrl);
+		forced.put("spring.datasource.url", withUtcConnectionTimeZone(testUrl));
 		forced.put("spring.datasource.username", testUser);
 		forced.put("spring.datasource.password", testPassword);
 		environment.getPropertySources().addFirst(new MapPropertySource("isolatedTestDatabase", forced));
+	}
+
+	static String withUtcConnectionTimeZone(String jdbcUrl) {
+		if (jdbcUrl == null || jdbcUrl.isBlank()) {
+			return jdbcUrl;
+		}
+		if (jdbcUrl.contains("connectionTimeZone=")) {
+			return jdbcUrl;
+		}
+		String separator = jdbcUrl.contains("?") ? "&" : "?";
+		return jdbcUrl + separator + "connectionTimeZone=UTC";
 	}
 
 	static void validateJdbcTarget(String jdbcUrl) {
