@@ -54,6 +54,42 @@
   line-height: 1.3;
 }
 
+.emotion-result--saved {
+  margin: 0;
+  padding: 0.85rem 0.75rem 0.95rem;
+  text-align: center;
+}
+
+.page-mypage .emotion-result--saved.emotion-motion-card {
+  margin-top: 0;
+}
+
+.emotion-result__saved-lead {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ec-text-muted);
+}
+
+.emotion-motion-card__name--hero {
+  margin: 0.15rem 0 0.05rem;
+  font-size: clamp(1.85rem, 8vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ec-accent-hover);
+}
+
+.emotion-motion-card__stage--compact {
+  min-height: 3.25rem;
+}
+
+.emotion-result--saved .emotion-motion-card__emoji {
+  font-size: clamp(2rem, 9vw, 2.65rem);
+}
+
 .emotion-display-static {
   display: inline-flex;
   align-items: center;

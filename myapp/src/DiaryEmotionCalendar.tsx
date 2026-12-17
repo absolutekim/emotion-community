@@ -122,7 +122,7 @@ export default function DiaryEmotionCalendar({
   const selectedEntries = selectedDateKey ? (byDate.get(selectedDateKey) ?? []) : []
 
   return (
-    <section className="card emotion-calendar" aria-labelledby="emotion-calendar-title">
+    <section className="emotion-calendar emotion-calendar--mypage" aria-labelledby="emotion-calendar-title">
       <EmotionCalendarHeader
         id="emotion-calendar-title"
         year={year}
@@ -227,6 +227,7 @@ function EmotionCalendarGrid(props: {
         const key = `${props.year}-${String(props.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
         const entries = props.byDate.get(key) ?? []
         const emotions = [...new Set(entries.map((e) => e.emotion))]
+        const primaryEmotion = emotions[0] ?? undefined
         const selected = props.selectedDateKey === key
         return (
           <button
@@ -242,6 +243,7 @@ function EmotionCalendarGrid(props: {
                   ? 'emotion-calendar__day emotion-calendar__day--selected'
                   : 'emotion-calendar__day'
             }
+            data-emotion={primaryEmotion}
             aria-pressed={selected}
             aria-label={
               entries.length > 0

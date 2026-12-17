@@ -353,6 +353,17 @@ export default function DiaryPage({
     }
   }
 
+  const calendarBlock =
+    authUser !== null ? (
+      <DiaryEmotionCalendar
+        key={`cal-${authUser.id}`}
+        userId={authUser.id}
+        listOwnerRef={listOwnerRef}
+        onProtectedAuthLost={onProtectedAuthLost}
+        refreshToken={calendarRefresh}
+      />
+    ) : null
+
   return (
     <main className="app-main-inner page-mypage">
       {authUser && (
@@ -365,115 +376,128 @@ export default function DiaryPage({
           todayEmotionRefreshToken={calendarRefresh}
         />
       )}
-      <h1 className="page-title page-title--after-hero">일기 쓰기</h1>
-      <div className="card card--composer">
-        <form onSubmit={handleSubmit}>
-          <label className="field-label" htmlFor="diary-content">
-            일기 내용
-          </label>
-          <textarea
-            id="diary-content"
-            className="field"
-            value={content}
-            onChange={handleContentChange}
-            disabled={busy}
-            rows={8}
-            maxLength={DIARY_CONTENT_MAX_CHARS}
-            placeholder="오늘 있었던 일을 편하게 적어 보세요."
-            aria-describedby="diary-content-limit"
-          />
-          <p id="diary-content-limit" className="status-muted composer-hint">
-            본문은 최대 {DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.
-          </p>
-          {error && (
-            <p className="alert alert--error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="btn-row btn-row--composer btn-row--start">
-            {authUser ? (
-              <button
-                type="button"
-                className="btn btn-primary btn--emphasis"
-                onClick={() => void handleSave()}
-                disabled={!canSave}
-              >
-                {saving ? '저장 중…' : '분석하고 저장'}
-              </button>
-            ) : (
-              <button type="submit" className="btn btn-primary" disabled={!canAnalyze}>
-                {loading ? '분석 중…' : '대표 감정 확인'}
-              </button>
-            )}
-          </div>
-          {resultVisible && emotion && (
-            <EmotionAnimatedResultCard emotionStored={emotion} playToken={emotionPlayToken} />
-          )}
-        </form>
-      </div>
 
-      {authUser && (
-        <CommunityReplyNotificationsSection
-          key={`notifications-${authUser.id}`}
-          userId={authUser.id}
-          listOwnerRef={listOwnerRef}
-          onProtectedAuthLost={onProtectedAuthLost}
-        />
-      )}
-      {authUser && (
-        <MyCommunityActivitySection
-          key={`community-${authUser.id}`}
-          userId={authUser.id}
-          listOwnerRef={listOwnerRef}
-          onProtectedAuthLost={onProtectedAuthLost}
-        />
-      )}
-      {authUser && (
-        <DiaryEmotionCalendar
-          key={`cal-${authUser.id}`}
-          userId={authUser.id}
-          listOwnerRef={listOwnerRef}
-          onProtectedAuthLost={onProtectedAuthLost}
-          refreshToken={calendarRefresh}
-        />
-      )}
-      {authUser && !listLoading && !listLoadError && diaries.length > 0 && (
-        <DiaryEmotionStats diaries={diaries} />
-      )}
-      {authUser && listLoadError && (
-        <ReadFetchErrorPanel
-          message={listLoadError}
-          retrying={listRetrying || listLoading}
-          onRetry={() => {
-            if (!authUser) {
-              return
-            }
-            setListRetrying(true)
-            void loadDiariesForUser(authUser.id)
-          }}
-        />
-      )}
-      {authUser && !listLoadError && (
-        <DiaryListSection
-          key={authUser.id}
-          diaries={diaries}
-          listLoading={listLoading}
-          listHasMore={listHasMore}
-          listLoadMoreLoading={listLoadMoreLoading}
-          onLoadMore={() => void loadMoreDiaries()}
-          listOwnerRef={listOwnerRef}
-          onDiaryUpdated={(entry) => {
-            setDiaries((prev) => prev.map((item) => (item.id === entry.id ? entry : item)))
-            setCalendarRefresh((n) => n + 1)
-          }}
-          onDiaryRemoved={(id) => {
-            setDiaries((prev) => prev.filter((item) => item.id !== id))
-            setCalendarRefresh((n) => n + 1)
-          }}
-          onProtectedAuthLost={onProtectedAuthLost}
-          onShowToast={onShowToast}
-        />
-      )}
+      <div className="mypage-layout mypage-layout--split">
+        <section className="mypage-layout__primary">
+          <section className="mypage-compose" aria-labelledby="mypage-compose-title">
+            <header className="mypage-compose__intro">
+              <h1 id="mypage-compose-title" className="mypage-compose__title">
+                일기 쓰기
+              </h1>
+              <p className="mypage-compose__lead">
+                오늘 있었던 일을 적으면 저장 후 대표 감정을 바로 확인할 수 있어요.
+              </p>
+            </header>
+            <form className="mypage-compose__form" onSubmit={handleSubmit}>
+              <label className="field-label mypage-compose__label" htmlFor="diary-content">
+                일기 내용
+              </label>
+              <textarea
+                id="diary-content"
+                className="field mypage-compose__field"
+                value={content}
+                onChange={handleContentChange}
+                disabled={busy}
+                rows={8}
+                maxLength={DIARY_CONTENT_MAX_CHARS}
+                placeholder="오늘 있었던 일을 편하게 적어 보세요."
+                aria-describedby="diary-content-limit"
+              />
+              <p id="diary-content-limit" className="status-muted composer-hint mypage-compose__hint">
+                본문은 최대 {DIARY_CONTENT_MAX_CHARS}자까지 입력할 수 있습니다.
+              </p>
+              {error && (
+                <p className="alert alert--error mypage-compose__error" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="mypage-compose__actions">
+                {authUser ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn--emphasis mypage-compose__submit"
+                    onClick={() => void handleSave()}
+                    disabled={!canSave}
+                  >
+                    {saving ? '저장 중…' : '분석하고 저장'}
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn--emphasis mypage-compose__submit"
+                    disabled={!canAnalyze}
+                  >
+                    {loading ? '분석 중…' : '대표 감정 확인'}
+                  </button>
+                )}
+              </div>
+              {resultVisible && emotion && (
+                <div className="mypage-compose__result">
+                  <EmotionAnimatedResultCard emotionStored={emotion} playToken={emotionPlayToken} />
+                </div>
+              )}
+            </form>
+          </section>
+        </section>
+
+        {authUser && <aside className="mypage-layout__aside">{calendarBlock}</aside>}
+
+        <div className="mypage-layout__rest">
+          {authUser && (
+            <CommunityReplyNotificationsSection
+              key={`notifications-${authUser.id}`}
+              userId={authUser.id}
+              listOwnerRef={listOwnerRef}
+              onProtectedAuthLost={onProtectedAuthLost}
+            />
+          )}
+          {authUser && (
+            <MyCommunityActivitySection
+              key={`community-${authUser.id}`}
+              userId={authUser.id}
+              listOwnerRef={listOwnerRef}
+              onProtectedAuthLost={onProtectedAuthLost}
+            />
+          )}
+          {authUser && !listLoading && !listLoadError && diaries.length > 0 && (
+            <DiaryEmotionStats diaries={diaries} />
+          )}
+          {authUser && listLoadError && (
+            <ReadFetchErrorPanel
+              message={listLoadError}
+              retrying={listRetrying || listLoading}
+              onRetry={() => {
+                if (!authUser) {
+                  return
+                }
+                setListRetrying(true)
+                void loadDiariesForUser(authUser.id)
+              }}
+            />
+          )}
+          {authUser && !listLoadError && (
+            <DiaryListSection
+              key={authUser.id}
+              diaries={diaries}
+              listLoading={listLoading}
+              listHasMore={listHasMore}
+              listLoadMoreLoading={listLoadMoreLoading}
+              onLoadMore={() => void loadMoreDiaries()}
+              listOwnerRef={listOwnerRef}
+              onDiaryUpdated={(entry) => {
+                setDiaries((prev) => prev.map((item) => (item.id === entry.id ? entry : item)))
+                setCalendarRefresh((n) => n + 1)
+              }}
+              onDiaryRemoved={(id) => {
+                setDiaries((prev) => prev.filter((item) => item.id !== id))
+                setCalendarRefresh((n) => n + 1)
+              }}
+              onProtectedAuthLost={onProtectedAuthLost}
+              onShowToast={onShowToast}
+            />
+          )}
+        </div>
+      </div>
     </main>
   )
 }
