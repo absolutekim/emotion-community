@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type CSSProperties,
   type MutableRefObject,
   type ReactNode,
 } from 'react'
@@ -233,6 +232,15 @@ export default function CommunityPostListSection({
       void loadComments(expandedCommentsPostId)
     }
   }, [koreaDayRefreshToken, expandedCommentsPostId, loadComments])
+
+  useEffect(() => {
+    if (presentation !== 'detail' || posts.length !== 1) {
+      return
+    }
+    const postId = posts[0].id
+    setExpandedCommentsPostId(postId)
+    void loadComments(postId)
+  }, [presentation, posts, authUser?.id, loadComments])
 
   function findCommentById(commentId: number): CommunityPostCommentResponse | undefined {
     for (const list of Object.values(commentsByPostId)) {
@@ -653,13 +661,12 @@ export default function CommunityPostListSection({
 
   function renderCommentNode(postId: number, node: CommentTreeNode, depth: number): ReactNode {
     const comment = node
+    const itemClass =
+      depth === 0
+        ? 'post-comments__item post-comments__item--root'
+        : 'post-comments__item post-comments__item--reply'
     return (
-      <li
-        key={comment.id}
-        id={`community-comment-${comment.id}`}
-        className="post-comments__item post-comments__item--nested"
-        style={{ ['--reply-depth' as string]: depth } as CSSProperties}
-      >
+      <li key={comment.id} id={`community-comment-${comment.id}`} className={itemClass}>
         {editingCommentId === comment.id ? (
           <>
             {!comment.deleted && (
@@ -1033,7 +1040,9 @@ export default function CommunityPostListSection({
                   <section className="post-comments" aria-label={`${post.title} 댓글`}>
                     <h4 className="post-comments__heading">
                       <span className="post-comments__heading-label">댓글</span>
-                      <span className="post-comments__heading-post">{post.title}</span>
+                      {presentation === 'feed' && (
+                        <span className="post-comments__heading-post">{post.title}</span>
+                      )}
                     </h4>
                     {commentsLoadingPostId === post.id && (
                       <p className="post-comments__status">댓글 불러오는 중…</p>
