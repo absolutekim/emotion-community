@@ -88,7 +88,9 @@ export async function navigateInApp(
   if (path === '/') {
     await menu.getByRole('link', { name: '홈' }).click()
     if (confirmLeave) await confirmUnsavedLeaveIfOpen(page)
-    await expect(page.getByRole('heading', { name: '어디로 갈까요?' })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: /일기로 대표 감정을\s*확인해요/ }),
+    ).toBeVisible()
     return
   }
   if (path === '/mypage') {

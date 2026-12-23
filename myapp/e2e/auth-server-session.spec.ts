@@ -33,9 +33,8 @@ test.describe('server session invalidated with cookie retained', () => {
 
     await loginViaUi(page, account)
     await page.goto(`/community/posts/${postId}`)
-    await page.getByRole('button', { name: '댓글' }).first().click()
-    const commentArea = page.locator('textarea').filter({ hasText: '' }).last()
-    await commentArea.fill('세션 만료 댓글 시도')
+    await expect(page.locator('.post-comments')).toBeVisible({ timeout: 30_000 })
+    await page.locator(`#comment-body-${postId}`).fill('세션 만료 댓글 시도')
     await invalidateServerSessionKeepingBrowserCookies(page)
     await page.getByRole('button', { name: '댓글 등록' }).click()
     await expect(page.locator('.app-toast')).toContainText('로그인 시간이 만료되었습니다')
