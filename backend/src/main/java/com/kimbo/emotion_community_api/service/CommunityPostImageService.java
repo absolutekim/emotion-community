@@ -85,7 +85,8 @@ public class CommunityPostImageService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
 		String pendingKey = pendingObjectKey(userId);
-		Instant uploadExpiresAt = PendingUploadSchedule.uploadExpiresAt(clock, properties);
+		Instant createdAt = clock.instant();
+		Instant uploadExpiresAt = PendingUploadSchedule.uploadExpiresAt(createdAt, properties);
 		Instant objectPurgeAfter = PendingUploadSchedule.objectPurgeAfter(uploadExpiresAt, maintenanceProperties);
 		CommunityPostImageUpload saved = uploadRepository.save(
 				new CommunityPostImageUpload(
@@ -93,6 +94,7 @@ public class CommunityPostImageService {
 						pendingKey,
 						contentType.trim(),
 						contentLength,
+						createdAt,
 						uploadExpiresAt,
 						objectPurgeAfter));
 

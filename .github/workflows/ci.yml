@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, history-draft]
+    branches: [main, history-draft, history-draft-3]
   pull_request:
-    branches: [main, history-draft]
+    branches: [main, history-draft, history-draft-3]
 
 jobs:
   backend:

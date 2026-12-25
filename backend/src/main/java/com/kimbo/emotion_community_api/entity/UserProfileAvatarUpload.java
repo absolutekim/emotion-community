@@ -34,7 +34,7 @@ public class UserProfileAvatarUpload {
 	private long declaredContentLength;
 
 	@Column(name = "created_at", nullable = false)
-	private Instant createdAt = Instant.now();
+	private Instant createdAt;
 
 	@Column(name = "attached_user_id")
 	private Long attachedUserId;
@@ -55,10 +55,22 @@ public class UserProfileAvatarUpload {
 			long declaredContentLength,
 			Instant uploadExpiresAt,
 			Instant objectPurgeAfter) {
+		this(user, objectKey, declaredContentType, declaredContentLength, Instant.now(), uploadExpiresAt, objectPurgeAfter);
+	}
+
+	public UserProfileAvatarUpload(
+			User user,
+			String objectKey,
+			String declaredContentType,
+			long declaredContentLength,
+			Instant createdAt,
+			Instant uploadExpiresAt,
+			Instant objectPurgeAfter) {
 		this.user = user;
 		this.objectKey = objectKey;
 		this.declaredContentType = declaredContentType;
 		this.declaredContentLength = declaredContentLength;
+		this.createdAt = createdAt;
 		this.uploadExpiresAt = uploadExpiresAt;
 		this.objectPurgeAfter = objectPurgeAfter;
 	}

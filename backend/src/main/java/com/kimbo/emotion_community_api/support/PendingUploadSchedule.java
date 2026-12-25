@@ -12,9 +12,15 @@ public final class PendingUploadSchedule {
 	}
 
 	public static Instant uploadExpiresAt(
+			Instant createdAt,
+			CommunityPostImageProperties imageProperties) {
+		return createdAt.plus(imageProperties.presignPutDuration());
+	}
+
+	public static Instant uploadExpiresAt(
 			Clock clock,
 			CommunityPostImageProperties imageProperties) {
-		return clock.instant().plus(imageProperties.presignPutDuration());
+		return uploadExpiresAt(clock.instant(), imageProperties);
 	}
 
 	public static Instant objectPurgeAfter(

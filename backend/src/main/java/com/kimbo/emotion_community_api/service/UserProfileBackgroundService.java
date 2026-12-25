@@ -84,7 +84,8 @@ public class UserProfileBackgroundService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
 		String pendingKey = pendingObjectKey(userId);
-		Instant uploadExpiresAt = PendingUploadSchedule.uploadExpiresAt(clock, properties);
+		Instant createdAt = clock.instant();
+		Instant uploadExpiresAt = PendingUploadSchedule.uploadExpiresAt(createdAt, properties);
 		Instant objectPurgeAfter = PendingUploadSchedule.objectPurgeAfter(uploadExpiresAt, maintenanceProperties);
 		UserProfileBackgroundUpload saved = uploadRepository.save(
 				new UserProfileBackgroundUpload(
@@ -92,6 +93,7 @@ public class UserProfileBackgroundService {
 						pendingKey,
 						contentType.trim(),
 						contentLength,
+						createdAt,
 						uploadExpiresAt,
 						objectPurgeAfter));
 
