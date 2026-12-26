@@ -57,7 +57,7 @@ flowchart LR
 
 | 항목 | 확인 내용 |
 |------|-----------|
-| **CI** | `main` push·PR — Backend(MySQL 8.4 + 전체 `mvn test`), Frontend(`npm test`, typecheck, build) |
+| **CI** | 기본 브랜치 `history-draft-3`의 푸시와 이 브랜치를 대상으로 한 PR에서 Backend(MySQL 8.4 + 전체 `mvn test`)와 Frontend(`npm test`, typecheck, build)를 검증 |
 | **일기 미리보기→저장** | 동일 본문이면 추론 1회 재사용 — `DiaryEmotionPreviewFlowTest` |
 | **커뮤니티 목록** | 뷰어별 조회 시 SQL `prepareStatement` 상한 회귀 — `CommunityPostListSqlCountTest` |
 | **로컬 백엔드 테스트** | 개발 DB가 아닌 `emotion_community_test`만 사용 — [backend/docs/test-mysql-windows.md](backend/docs/test-mysql-windows.md) |
